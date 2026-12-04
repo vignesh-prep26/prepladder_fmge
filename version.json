@@ -2,7 +2,6 @@
   "version": "1.0.0",
   "buildNumber": 1,
   "apkUrl": "https://github.com/vignesh-prep26/prepladder_fmge/releases/latest/download/app-release.apk",
-  "windowsUrl": "https://github.com/vignesh-prep26/prepladder_fmge/releases/latest/download/prepladder-fmge-windows.zip",
-  "releaseNotes": "PrepLadder 6.0, X, and XI tabs, 19 FMGE subjects, QBank, Grand Tests, Treasures, and in-app updater.",
+  "releaseNotes": "First release. Live video library, Library key setting, in-app updates.",
   "forceUpdate": false
 }
