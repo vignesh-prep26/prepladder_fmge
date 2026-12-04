@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../models/fmge_models.dart';
 import '../services/app_updater_service.dart';
 import '../state/app_state.dart';
-import '../theme/app_theme.dart';
 import '../widgets/update_dialog.dart';
 import '../widgets/video_import_dialog.dart';
 import 'bookmarks_analytics_screen.dart';
@@ -98,29 +98,58 @@ class _AppShellState extends State<AppShell> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(7),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(
-                Icons.local_hospital_rounded,
-                color: AppColors.primary,
-                size: 20,
-              ),
+        title: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => _showEditionPicker(context, appState),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: appState.selectedEdition.accentColor
+                        .withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    Icons.local_hospital_rounded,
+                    color: appState.selectedEdition.accentColor,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                const Flexible(
+                  child: Text(
+                    'PrepLadder FMGE',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: appState.selectedEdition.accentColor
+                        .withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    appState.selectedEdition.shortLabel,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: appState.selectedEdition.accentColor,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 2),
+                const Icon(Icons.keyboard_arrow_down_rounded, size: 22),
+              ],
             ),
-            const SizedBox(width: 10),
-            const Flexible(
-              child: Text(
-                'PrepLadder FMGE',
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontWeight: FontWeight.w800),
-              ),
-            ),
-          ],
+          ),
         ),
         actions: [
           IconButton(
@@ -178,6 +207,83 @@ class _AppShellState extends State<AppShell> {
                   )
                   .toList(),
             ),
+    );
+  }
+
+  Future<void> _showEditionPicker(
+    BuildContext context,
+    AppState appState,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) {
+        final active = appState.selectedEdition;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Switch PrepLadder FMGE Edition',
+                  style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                ),
+                const SizedBox(height: 12),
+                ...PrepLadderEdition.values.map((edition) {
+                  final selected = edition == active;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Card(
+                      color: selected
+                          ? edition.accentColor.withValues(alpha: 0.10)
+                          : null,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(
+                          color: selected
+                              ? edition.accentColor
+                              : Theme.of(ctx).dividerColor,
+                          width: selected ? 1.5 : 1,
+                        ),
+                      ),
+                      child: ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor:
+                              edition.accentColor.withValues(alpha: 0.16),
+                          child: Text(
+                            edition.shortLabel,
+                            style: TextStyle(
+                              color: edition.accentColor,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                        title: Text(
+                          edition.title,
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                        subtitle: Text(edition.tagline),
+                        trailing: selected
+                            ? Icon(Icons.check_circle_rounded,
+                                color: edition.accentColor)
+                            : const Icon(Icons.chevron_right_rounded),
+                        onTap: () async {
+                          await appState.setEdition(edition);
+                          if (ctx.mounted) Navigator.of(ctx).pop();
+                        },
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

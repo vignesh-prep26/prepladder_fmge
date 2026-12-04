@@ -39,8 +39,6 @@ class _HomeScreenState extends State<HomeScreen> {
     return ListView(
       padding: EdgeInsets.all(isWide ? 24 : 16),
       children: [
-        _buildEditionTabBar(context, appState),
-        const SizedBox(height: 14),
         _buildHeroBanner(context, appState, dailyGoalProgress),
         const SizedBox(height: 16),
         _buildEditionShowcaseCard(context, appState, isWide),
@@ -99,79 +97,6 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 10),
         _buildTopSubjectsStrip(context, appState),
       ],
-    );
-  }
-
-  Widget _buildEditionTabBar(BuildContext context, AppState appState) {
-    final active = appState.selectedEdition;
-    final surface = Theme.of(context).colorScheme.surfaceContainerHighest;
-
-    return Container(
-      padding: const EdgeInsets.all(5),
-      decoration: BoxDecoration(
-        color: surface.withValues(alpha: 0.65),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Theme.of(context).dividerColor),
-      ),
-      child: Row(
-        children: PrepLadderEdition.values.map((edition) {
-          final isSelected = edition == active;
-          return Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: () => appState.setEdition(edition),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 8, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? edition.accentColor
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          edition.title,
-                          maxLines: 1,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 13.5,
-                            color: isSelected
-                                ? Colors.white
-                                : Theme.of(context).textTheme.bodyLarge?.color,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          edition.badge,
-                          maxLines: 1,
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
-                            color: isSelected
-                                ? Colors.white.withValues(alpha: 0.9)
-                                : Theme.of(context).textTheme.bodySmall?.color,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
-        }).toList(),
-      ),
     );
   }
 
