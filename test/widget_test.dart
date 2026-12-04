@@ -130,15 +130,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('PrepLadder FMGE'), findsOneWidget);
-    expect(find.text('PrepLadder 6.0'), findsWidgets);
-    expect(find.text('PrepLadder X'), findsOneWidget);
-    expect(find.text('PrepLadder XI'), findsOneWidget);
     expect(find.text('QBank of the Day'), findsOneWidget);
 
+    // Edition picker lives in the app bar title.
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('PrepLadder X'), findsOneWidget);
+    expect(find.text('PrepLadder XI'), findsOneWidget);
     await tester.tap(find.text('PrepLadder X'));
     await tester.pumpAndSettle();
     expect(find.text('QBank X Active Guidance'), findsOneWidget);
 
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('PrepLadder XI'));
     await tester.pumpAndSettle();
     expect(find.text('Next-Gen FMGE / NExT XI'), findsOneWidget);
