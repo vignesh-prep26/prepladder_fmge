@@ -1,7 +1,7 @@
 {
-  "version": "1.0.0",
-  "buildNumber": 1,
+  "version": "1.0.1",
+  "buildNumber": 2,
   "apkUrl": "https://github.com/vignesh-prep26/prepladder_fmge/releases/latest/download/app-release.apk",
-  "releaseNotes": "First release. Live video library, Library key setting, in-app updates.",
+  "releaseNotes": "Edition picker moved into the top bar. Home screen tidied.",
   "forceUpdate": false
 }
