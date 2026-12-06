@@ -468,32 +468,6 @@ class BookmarksAnalyticsScreen extends StatelessWidget {
               ),
               const Divider(height: 1),
               ListTile(
-                leading:
-                    const Icon(Icons.vpn_key_rounded, color: AppColors.primary),
-                title: const Text('Library key'),
-                subtitle: Text(
-                  appState.hasLibraryKey
-                      ? 'Saved on this device'
-                      : 'Not set. Tap to enter the key you were given.',
-                ),
-                trailing: const Icon(Icons.edit_rounded),
-                onTap: () => _editLibraryKey(context, prepx: false),
-              ),
-              const Divider(height: 1),
-              ListTile(
-                leading:
-                    const Icon(Icons.vpn_key_rounded, color: AppColors.primary),
-                title: const Text('Prep X library key'),
-                subtitle: Text(
-                  appState.hasPrepxKey
-                      ? 'Saved on this device'
-                      : 'Not set. Needed for the Prep X videos.',
-                ),
-                trailing: const Icon(Icons.edit_rounded),
-                onTap: () => _editLibraryKey(context, prepx: true),
-              ),
-              const Divider(height: 1),
-              ListTile(
                 leading: const Icon(Icons.system_update_rounded,
                     color: AppColors.primary),
                 title: const Text('In-App Update Manifest URL'),
@@ -684,41 +658,6 @@ class BookmarksAnalyticsScreen extends StatelessWidget {
         ),
       ],
     );
-  }
-
-  Future<void> _editLibraryKey(BuildContext context,
-      {required bool prepx}) async {
-    final controller = TextEditingController();
-    final saved = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(prepx ? 'Prep X library key' : 'Library key'),
-        content: TextField(
-          controller: controller,
-          obscureText: true,
-          decoration: const InputDecoration(
-            labelText: 'Paste your library key',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(controller.text),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-    if (saved != null && saved.trim().isNotEmpty) {
-      if (prepx) {
-        await appState.setPrepxKey(saved);
-      } else {
-        await appState.setLibraryKey(saved);
-      }
-    }
   }
 
   Future<void> _editUpdateUrl(BuildContext context) async {

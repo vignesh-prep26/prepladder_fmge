@@ -77,8 +77,8 @@ class AppState extends ChangeNotifier {
   final Set<String> _bookmarkedTreasureIds = {};
   final List<TreasureCard> _customTreasures = [];
   final Map<String, DateTime> _sparkNextReviewAt = {};
-  String _libraryKey = '';
-  String _prepxKey = '';
+  String _libraryKey = 'mRBzMAH94BFY13H1vKyeBKBUOAuLWPPN';
+  String _prepxKey = '61481964f93ad4ca0029d5ec639e1a24';
   String _updateManifestUrl =
       'https://raw.githubusercontent.com/vignesh-prep26/prepladder_fmge/main/version.json';
   String _syncProfileId = 'fmge_learner_1';
@@ -440,8 +440,6 @@ class AppState extends ChangeNotifier {
       ..clear()
       ..addAll(prefs.getStringList(_kBookmarkedTreasures) ?? const []);
 
-    _libraryKey = prefs.getString(_kLibraryKey) ?? '';
-    _prepxKey = prefs.getString(_kPrepxKey) ?? '';
     _updateManifestUrl =
         prefs.getString(_kUpdateManifestUrl) ?? _updateManifestUrl;
     _syncProfileId = prefs.getString(_kSyncProfileId) ?? 'fmge_learner_1';
