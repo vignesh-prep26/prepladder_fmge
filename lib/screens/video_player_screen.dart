@@ -78,7 +78,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   Future<void> _openCurrentLecture() async {
     if (!_currentLecture.hasPlayableSource) return;
     if (_currentLecture.sourceType == VideoSourceType.network &&
-        !widget.appState.hasLibraryKey) {
+        widget.appState.missingKeyFor(_currentLecture)) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('Enter your library key in Me > Settings first.'),
@@ -458,7 +458,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                       ),
                   ],
                 ),
-                // Tab 2: Personal Lecture Notes
+                // Tab 2: Personal Lecture Notes & Custom Transcripts
                 Padding(
                   padding: const EdgeInsets.all(14),
                   child: Column(
@@ -471,28 +471,49 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                           textAlignVertical: TextAlignVertical.top,
                           decoration: const InputDecoration(
                             hintText:
-                                'Write high-yield notes, mnemonics, or exam pointers for this lecture...',
+                                'Write high-yield notes, custom transcripts ([mm:ss]), or mnemonics...',
                           ),
                         ),
                       ),
                       const SizedBox(height: 10),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          onPressed: () async {
-                            await widget.appState.saveVideoNote(
-                              _currentLecture.id,
-                              _notesController.text,
-                            );
-                            if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                  content: Text('Lecture note saved.')),
-                            );
-                          },
-                          icon: const Icon(Icons.save_rounded),
-                          label: const Text('Save Lecture Notes'),
-                        ),
+                      Row(
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: () {
+                              final stamp =
+                                  '[${_formatDuration(_position)}] ';
+                              final prefix = _notesController.text.isEmpty ||
+                                      _notesController.text.endsWith('\n')
+                                  ? ''
+                                  : '\n';
+                              _notesController.text =
+                                  '${_notesController.text}$prefix$stamp';
+                            },
+                            icon: const Icon(Icons.schedule_rounded, size: 18),
+                            label: const Text('+ Stamp'),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: () async {
+                                await widget.appState.saveVideoNote(
+                                  _currentLecture.id,
+                                  _notesController.text,
+                                );
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Lecture note & transcript saved.',
+                                    ),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(Icons.save_rounded),
+                              label: const Text('Save Notes'),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),

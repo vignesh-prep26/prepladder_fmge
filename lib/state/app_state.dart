@@ -6,9 +6,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/fmge_seed_data.dart';
 import '../models/fmge_models.dart';
-import '../services/stream_library_service.dart';
 import '../services/folder_scanner_stub.dart'
     if (dart.library.io) '../services/folder_scanner_io.dart';
+import '../services/stream_keys.dart';
+import '../services/supabase_sync_service.dart';
 
 class AppState extends ChangeNotifier {
   AppState({SharedPreferences? prefs}) : _prefs = prefs;
@@ -16,12 +17,17 @@ class AppState extends ChangeNotifier {
   SharedPreferences? _prefs;
 
   static const _kDarkMode = 'dark_mode';
+  static const _kSelectedGoal = 'selected_goal';
+  static const _kLibraryKey = 'library_key';
+  static const _kPrepxKey = 'prepx_library_key';
   static const _kSelectedEdition = 'selected_edition';
   static const _kExamDate = 'exam_date';
   static const _kDailyGoal = 'daily_goal';
   static const _kStreakDays = 'streak_days';
   static const _kLastVideoId = 'last_video_id';
   static const _kImportedVideos = 'imported_videos';
+  static const _kCloudVideos = 'cloud_videos';
+  static const _kSyncProfileId = 'sync_profile_id';
   static const _kVideoProgress = 'video_progress';
   static const _kCompletedVideos = 'completed_videos';
   static const _kVideoNotes = 'video_notes';
@@ -32,8 +38,12 @@ class AppState extends ChangeNotifier {
   static const _kTestResults = 'test_results';
   static const _kBookmarkedTreasures = 'bookmarked_treasures';
   static const _kCustomTreasures = 'custom_treasures';
+  static const _kSparkReviews = 'spark_reviews';
   static const _kUpdateManifestUrl = 'update_manifest_url';
-  static const _kLibraryKey = 'library_key';
+  static const _kAccentColor = 'accent_color';
+  static const _kCardRadius = 'card_radius';
+  static const _kTextScale = 'text_scale';
+  static const _kShowPreviewPanel = 'show_preview_panel';
 
   static const Set<String> supportedVideoExtensions = {
     '.mp4',
@@ -45,6 +55,7 @@ class AppState extends ChangeNotifier {
   };
 
   bool _isDarkMode = false;
+  String _selectedGoal = 'FMGE';
   PrepLadderEdition _selectedEdition = PrepLadderEdition.v6;
   DateTime _examDate = DateTime.now().add(const Duration(days: 65));
   int _dailyMcqGoal = 50;
@@ -52,12 +63,8 @@ class AppState extends ChangeNotifier {
   String? _lastWatchedVideoId;
 
   final List<VideoLecture> _catalogVideos = [];
-  final List<VideoLecture> _liveVideos = [];
-  String _libraryKey = '';
-  bool _liveLoaded = false;
-  bool _liveRefreshing = false;
-  String? _liveStatus;
   final List<VideoLecture> _importedVideos = [];
+  final List<VideoLecture> _cloudVideos = [];
   final Map<String, int> _videoProgressSeconds = {};
   final Set<String> _completedVideoIds = {};
   final Map<String, String> _videoNotes = {};
@@ -69,16 +76,62 @@ class AppState extends ChangeNotifier {
   final List<TestResult> _testResults = [];
   final Set<String> _bookmarkedTreasureIds = {};
   final List<TreasureCard> _customTreasures = [];
+  final Map<String, DateTime> _sparkNextReviewAt = {};
+  String _libraryKey = '';
+  String _prepxKey = '';
   String _updateManifestUrl =
       'https://raw.githubusercontent.com/vignesh-prep26/prepladder_fmge/main/version.json';
+  String _syncProfileId = 'fmge_learner_1';
+  bool _isSyncing = false;
+  String? _lastSyncStatus;
+  int _accentColorValue = 0xFF2D81F7;
+  double _cardRadius = 16.0;
+  double _textScale = 1.0;
+  bool _showPreviewPanel = false;
 
   bool get isDarkMode => _isDarkMode;
+  String get selectedGoal => _selectedGoal;
   PrepLadderEdition get selectedEdition => _selectedEdition;
   DateTime get examDate => _examDate;
   int get dailyMcqGoal => _dailyMcqGoal;
   int get streakDays => _streakDays;
   String? get lastWatchedVideoId => _lastWatchedVideoId;
   String get updateManifestUrl => _updateManifestUrl;
+
+  String get libraryKey => _libraryKey;
+  bool get hasLibraryKey => _libraryKey.isNotEmpty;
+  bool get hasPrepxKey => _prepxKey.isNotEmpty;
+
+  /// True if [v] streams from a server whose key the user has not entered.
+  bool missingKeyFor(VideoLecture v) {
+    final u = v.sourcePath;
+    if (u.startsWith('$kMainStreamerBase/')) return _libraryKey.isEmpty;
+    if (u.startsWith('$kPrepXStreamerBase/')) return _prepxKey.isEmpty;
+    return false;
+  }
+
+  String playableUrl(VideoLecture v) => keyedStreamUrl(v.sourcePath,
+      mainKey: _libraryKey, prepxKey: _prepxKey);
+
+  Future<void> setLibraryKey(String key) async {
+    _libraryKey = key.trim();
+    await _prefs?.setString(_kLibraryKey, _libraryKey);
+    notifyListeners();
+  }
+
+  Future<void> setPrepxKey(String key) async {
+    _prepxKey = key.trim();
+    await _prefs?.setString(_kPrepxKey, _prepxKey);
+    notifyListeners();
+  }
+  String get syncProfileId => _syncProfileId;
+  bool get isSyncing => _isSyncing;
+  String? get lastSyncStatus => _lastSyncStatus;
+  int get cloudVideoCount => _cloudVideos.length;
+  int get accentColorValue => _accentColorValue;
+  double get cardRadius => _cardRadius;
+  double get textScale => _textScale;
+  bool get showPreviewPanel => _showPreviewPanel;
 
   int get daysRemainingForExam {
     final diff = _examDate.difference(DateTime.now()).inDays;
@@ -93,12 +146,39 @@ class AppState extends ChangeNotifier {
         ...FmgeSeedData.treasures,
       ];
 
+  List<TreasureCard> treasuresForEdition(PrepLadderEdition edition) =>
+      allTreasures.where((t) => t.edition == edition).toList();
+
+  List<TreasureCard> get activeEditionTreasures =>
+      treasuresForEdition(_selectedEdition);
+
+  List<McqQuestion> questionsForEdition(PrepLadderEdition edition) =>
+      allQuestions.where((q) => q.edition == edition).toList();
+
+  List<McqQuestion> get activeEditionQuestions =>
+      questionsForEdition(_selectedEdition);
+
+  List<MockTest> testsForEdition(PrepLadderEdition edition) =>
+      allTests.where((t) => t.edition == edition).toList();
+
+  List<MockTest> get activeEditionTests => testsForEdition(_selectedEdition);
+
+  List<LiveClassSession> liveSessionsForEdition(PrepLadderEdition edition) =>
+      FmgeSeedData.liveClassSessions
+          .where((s) => s.edition == edition)
+          .toList();
+
+  List<LiveClassSession> get activeEditionLiveSessions =>
+      liveSessionsForEdition(_selectedEdition);
+
+  List<IntegratedEssential> get integratedEssentials =>
+      FmgeSeedData.integratedEssentials;
+
   List<VideoLecture> get allLectures {
-    // Combine imported/bundled real videos with starter syllabus placeholders
-    // (hiding placeholder lectures for subjects only if user prefers? No, keep both clearly labeled!)
     return [
       ..._importedVideos,
-      ...(_liveLoaded ? _liveVideos : _catalogVideos),
+      ..._cloudVideos,
+      ..._catalogVideos,
       ...FmgeSeedData.starterLectures,
     ];
   }
@@ -106,70 +186,18 @@ class AppState extends ChangeNotifier {
   List<VideoLecture> get playableLectures =>
       allLectures.where((v) => v.hasPlayableSource).toList();
 
-  String get libraryKey => _libraryKey;
-  bool get hasLibraryKey => _libraryKey.isNotEmpty;
+  List<VideoLecture> get activeEditionLectures =>
+      lecturesForEdition(_selectedEdition);
 
-  String playableUrl(VideoLecture v) =>
-      StreamSource.withKey(v.sourcePath, _libraryKey);
-
-  Future<void> setLibraryKey(String key) async {
-    _libraryKey = key.trim();
-    await _prefs?.setString(_kLibraryKey, _libraryKey);
-    notifyListeners();
-    refreshLiveLibrary();
-  }
-
-  bool get liveRefreshing => _liveRefreshing;
-  String? get liveStatus => _liveStatus;
-  List<String> get sourceTabs => kStreamSources.map((e) => e.tabLabel).toList();
-
-  /// Fetches the live video list from every streamer source. Safe to call
-  /// repeatedly; falls back to the bundled catalog if nothing loads.
-  Future<void> refreshLiveLibrary() async {
-    if (_liveRefreshing) return;
-    if (_libraryKey.isEmpty) {
-      _liveStatus = 'Enter your library key in Me > Settings to load videos.';
-      notifyListeners();
-      return;
-    }
-    _liveRefreshing = true;
-    _liveStatus = 'Updating library...';
-    notifyListeners();
-    final known = {for (final v in _catalogVideos) v.id: v};
-    final faculty = {for (final sub in FmgeSeedData.subjects) sub.id: sub.faculty};
-    final fresh = <VideoLecture>[];
-    var failed = 0;
-    for (final source in kStreamSources) {
-      try {
-        fresh.addAll(await StreamLibraryService.fetch(source, _libraryKey,
-            known: known, subjectFaculty: faculty));
-      } catch (_) {
-        failed++;
-      }
-    }
-    if (fresh.isNotEmpty) {
-      _liveVideos
-        ..clear()
-        ..addAll(fresh);
-      _liveLoaded = true;
-      _liveStatus = failed == 0
-          ? 'Library up to date (${fresh.length} videos)'
-          : 'Some libraries could not load';
-    } else {
-      _liveStatus = 'Could not reach the library server. Showing saved list.';
-    }
-    _liveRefreshing = false;
-    notifyListeners();
-  }
+  List<VideoLecture> get activePlayableLectures =>
+      activeEditionLectures.where((v) => v.hasPlayableSource).toList();
 
   List<VideoLecture> lecturesForSubject(
     String subjectId, {
     PrepLadderEdition? edition,
-    String? sourceTag,
   }) {
     return allLectures.where((v) {
       if (v.subjectId != subjectId) return false;
-      if (sourceTag != null && !v.tags.contains(sourceTag)) return false;
       if (edition != null && v.edition != edition) return false;
       return true;
     }).toList()
@@ -182,13 +210,16 @@ class AppState extends ChangeNotifier {
   }
 
   VideoLecture? get continueWatchingLecture {
+    final editionVideos = activeEditionLectures;
     if (_lastWatchedVideoId != null) {
-      for (final v in allLectures) {
+      for (final v in editionVideos) {
         if (v.id == _lastWatchedVideoId) return v;
       }
     }
-    if (playableLectures.isNotEmpty) return playableLectures.first;
-    return allLectures.isNotEmpty ? allLectures.first : null;
+    final editionPlayable = activePlayableLectures;
+    if (editionPlayable.isNotEmpty) return editionPlayable.first;
+    if (editionVideos.isNotEmpty) return editionVideos.first;
+    return null;
   }
 
   int progressSecondsForVideo(String videoId) =>
@@ -213,6 +244,23 @@ class AppState extends ChangeNotifier {
   bool isTreasureBookmarked(String id) => _bookmarkedTreasureIds.contains(id);
   Set<String> get bookmarkedTreasureIds =>
       Set.unmodifiable(_bookmarkedTreasureIds);
+
+  List<McqQuestion> get errorFileQuestions => allQuestions.where((q) {
+        final a = _mcqAttempts[q.id];
+        return a != null && !a.isCorrect;
+      }).toList();
+
+  bool isSparkDue(String treasureId) {
+    final dueAt = _sparkNextReviewAt[treasureId];
+    if (dueAt == null) return true;
+    return !dueAt.isAfter(DateTime.now());
+  }
+
+  DateTime? sparkNextReviewFor(String treasureId) =>
+      _sparkNextReviewAt[treasureId];
+
+  int get sparkDueCount =>
+      activeEditionTreasures.where((t) => isSparkDue(t.id)).length;
 
   int get totalAttemptedMcqs => _mcqAttempts.length;
   int get totalCorrectMcqs =>
@@ -258,12 +306,51 @@ class AppState extends ChangeNotifier {
         .length;
   }
 
+  List<McqQuestion> get ibqQuestions =>
+      allQuestions.where((q) => q.imageAssetPath != null).toList();
+
+  Map<McqErrorTag, int> get errorTagCounts {
+    final counts = {for (final t in McqErrorTag.values) t: 0};
+    for (final a in _mcqAttempts.values) {
+      if (!a.isCorrect && a.errorTag != null) {
+        counts[a.errorTag!] = (counts[a.errorTag!] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }
+
+  int phaseAttemptedCount(SubjectPhase phase) {
+    final subjectIds =
+        subjects.where((s) => s.phase == phase).map((s) => s.id).toSet();
+    return allQuestions
+        .where((q) =>
+            subjectIds.contains(q.subjectId) &&
+            _mcqAttempts.containsKey(q.id))
+        .length;
+  }
+
+  double phaseAccuracyPercent(SubjectPhase phase) {
+    final subjectIds =
+        subjects.where((s) => s.phase == phase).map((s) => s.id).toSet();
+    var attempted = 0;
+    var correct = 0;
+    for (final q in allQuestions) {
+      if (!subjectIds.contains(q.subjectId)) continue;
+      final a = _mcqAttempts[q.id];
+      if (a != null) {
+        attempted++;
+        if (a.isCorrect) correct++;
+      }
+    }
+    if (attempted == 0) return 0;
+    return (correct / attempted) * 100;
+  }
+
   Future<void> initialize() async {
     _prefs ??= await SharedPreferences.getInstance();
     _loadFromPrefs();
     await _loadBundledVideoCatalog();
     notifyListeners();
-    refreshLiveLibrary();
   }
 
   void _loadFromPrefs() {
@@ -353,8 +440,25 @@ class AppState extends ChangeNotifier {
       ..clear()
       ..addAll(prefs.getStringList(_kBookmarkedTreasures) ?? const []);
 
-    _updateManifestUrl = prefs.getString(_kUpdateManifestUrl) ?? _updateManifestUrl;
     _libraryKey = prefs.getString(_kLibraryKey) ?? '';
+    _prepxKey = prefs.getString(_kPrepxKey) ?? '';
+    _updateManifestUrl =
+        prefs.getString(_kUpdateManifestUrl) ?? _updateManifestUrl;
+    _syncProfileId = prefs.getString(_kSyncProfileId) ?? 'fmge_learner_1';
+    _accentColorValue = prefs.getInt(_kAccentColor) ?? 0xFF2D81F7;
+    _selectedGoal = prefs.getString(_kSelectedGoal) ?? 'FMGE';
+    _cardRadius = prefs.getDouble(_kCardRadius) ?? 16.0;
+    _textScale = prefs.getDouble(_kTextScale) ?? 1.0;
+    _showPreviewPanel = prefs.getBool(_kShowPreviewPanel) ?? false;
+
+    final cloudRaw = prefs.getString(_kCloudVideos);
+    if (cloudRaw != null) {
+      final decoded = jsonDecode(cloudRaw) as List<dynamic>;
+      _cloudVideos
+        ..clear()
+        ..addAll(decoded
+            .map((e) => VideoLecture.fromJson(e as Map<String, dynamic>)));
+    }
 
     final customTrRaw = prefs.getString(_kCustomTreasures);
     if (customTrRaw != null) {
@@ -363,6 +467,15 @@ class AppState extends ChangeNotifier {
         ..clear()
         ..addAll(decoded.map(
             (e) => TreasureCard.fromJson(e as Map<String, dynamic>)));
+    }
+
+    final sparkRaw = prefs.getString(_kSparkReviews);
+    if (sparkRaw != null) {
+      final decoded = jsonDecode(sparkRaw) as Map<String, dynamic>;
+      _sparkNextReviewAt
+        ..clear()
+        ..addAll(decoded.map((k, v) =>
+            MapEntry(k, DateTime.tryParse(v.toString()) ?? DateTime.now())));
     }
   }
 
@@ -374,9 +487,8 @@ class AppState extends ChangeNotifier {
       final rawList = (decoded['videos'] as List<dynamic>?) ?? const [];
       _catalogVideos
         ..clear()
-        ..addAll(rawList.map((e) => VideoLecture.fromJson(
-                e as Map<String, dynamic>)
-            .copyWith(tags: [kStreamSources.first.tabLabel])));
+        ..addAll(rawList.map(
+            (e) => VideoLecture.fromJson(e as Map<String, dynamic>)));
     } catch (_) {
       // Optional asset catalog may be empty or absent during tests.
     }
@@ -395,9 +507,54 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setGoal(String goal) async {
+    if (_selectedGoal == goal) return;
+    _selectedGoal = goal;
+    await _prefs?.setString(_kSelectedGoal, goal);
+    notifyListeners();
+  }
+
   Future<void> setUpdateManifestUrl(String url) async {
     _updateManifestUrl = url.trim();
     await _prefs?.setString(_kUpdateManifestUrl, _updateManifestUrl);
+    notifyListeners();
+  }
+
+  Future<void> togglePreviewPanel() async {
+    _showPreviewPanel = !_showPreviewPanel;
+    await _prefs?.setBool(_kShowPreviewPanel, _showPreviewPanel);
+    notifyListeners();
+  }
+
+  Future<void> setAppearance({
+    int? accentColorValue,
+    double? cardRadius,
+    double? textScale,
+  }) async {
+    if (accentColorValue != null) {
+      _accentColorValue = accentColorValue;
+      await _prefs?.setInt(_kAccentColor, accentColorValue);
+    }
+    if (cardRadius != null) {
+      _cardRadius = cardRadius;
+      await _prefs?.setDouble(_kCardRadius, cardRadius);
+    }
+    if (textScale != null) {
+      _textScale = textScale;
+      await _prefs?.setDouble(_kTextScale, textScale);
+    }
+    notifyListeners();
+  }
+
+  Future<void> resetAppearance() async {
+    _accentColorValue = 0xFF2563EB;
+    _cardRadius = 16.0;
+    _textScale = 1.0;
+    _isDarkMode = false;
+    await _prefs?.remove(_kAccentColor);
+    await _prefs?.remove(_kCardRadius);
+    await _prefs?.remove(_kTextScale);
+    await _prefs?.setBool(_kDarkMode, false);
     notifyListeners();
   }
 
@@ -564,15 +721,45 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> recordMcqAttempt(McqQuestion question, int selectedIndex) async {
+    final prevTag = _mcqAttempts[question.id]?.errorTag;
     _mcqAttempts[question.id] = McqAttempt(
       questionId: question.id,
       selectedIndex: selectedIndex,
       isCorrect: selectedIndex == question.correctIndex,
       attemptedAt: DateTime.now(),
+      errorTag: selectedIndex == question.correctIndex ? null : prevTag,
     );
     await _prefs?.setString(
       _kMcqAttempts,
       jsonEncode(_mcqAttempts.map((k, v) => MapEntry(k, v.toJson()))),
+    );
+    notifyListeners();
+  }
+
+  Future<void> tagMcqError(String questionId, McqErrorTag tag) async {
+    final existing = _mcqAttempts[questionId];
+    if (existing == null) return;
+    _mcqAttempts[questionId] = McqAttempt(
+      questionId: existing.questionId,
+      selectedIndex: existing.selectedIndex,
+      isCorrect: existing.isCorrect,
+      attemptedAt: existing.attemptedAt,
+      errorTag: tag,
+    );
+    await _prefs?.setString(
+      _kMcqAttempts,
+      jsonEncode(_mcqAttempts.map((k, v) => MapEntry(k, v.toJson()))),
+    );
+    notifyListeners();
+  }
+
+  Future<void> recordSparkReview(String treasureId, int intervalDays) async {
+    _sparkNextReviewAt[treasureId] =
+        DateTime.now().add(Duration(days: intervalDays));
+    await _prefs?.setString(
+      _kSparkReviews,
+      jsonEncode(_sparkNextReviewAt
+          .map((k, v) => MapEntry(k, v.toIso8601String()))),
     );
     notifyListeners();
   }
@@ -618,6 +805,7 @@ class AppState extends ChangeNotifier {
     required String title,
     required List<String> points,
     String? mnemonic,
+    PrepLadderEdition? edition,
   }) async {
     _customTreasures.insert(
       0,
@@ -628,6 +816,7 @@ class AppState extends ChangeNotifier {
         category: 'My Treasure Note',
         summaryPoints: points,
         mnemonic: mnemonic,
+        edition: edition ?? _selectedEdition,
         isCustom: true,
       ),
     );
@@ -636,6 +825,133 @@ class AppState extends ChangeNotifier {
       jsonEncode(_customTreasures.map((t) => t.toJson()).toList()),
     );
     notifyListeners();
+  }
+
+  Future<void> setSyncProfileId(String profileId) async {
+    final trimmed = profileId.trim();
+    if (trimmed.isEmpty) return;
+    _syncProfileId = trimmed;
+    await _prefs?.setString(_kSyncProfileId, _syncProfileId);
+    notifyListeners();
+  }
+
+  Future<String> addCloudVideoUrl({
+    required String subjectId,
+    required PrepLadderEdition edition,
+    required String title,
+    required String url,
+    String chapter = 'Cloud Lectures',
+    bool publishToSupabase = true,
+    SupabaseSyncService? service,
+  }) async {
+    final cleanUrl = url.trim();
+    final subject = FmgeSeedData.subjectById(subjectId);
+    final lecture = VideoLecture(
+      id: 'supa_${DateTime.now().microsecondsSinceEpoch}',
+      subjectId: subjectId,
+      chapter: chapter.trim().isEmpty ? 'Cloud Lectures' : chapter.trim(),
+      title: title.trim().isEmpty ? 'Cloud Video Lecture' : title.trim(),
+      faculty: subject.faculty,
+      durationMinutes: 40,
+      sourceType: VideoSourceType.network,
+      sourcePath: cleanUrl,
+      edition: edition,
+      isHighYield: true,
+      tags: ['Supabase', edition.shortLabel],
+      orderIndex: _cloudVideos.length,
+    );
+    _cloudVideos.insert(0, lecture);
+    await _prefs?.setString(
+      _kCloudVideos,
+      jsonEncode(_cloudVideos.map((v) => v.toJson()).toList()),
+    );
+    var status = 'Added "${lecture.title}" to ${edition.title}.';
+    if (publishToSupabase) {
+      try {
+        await (service ?? SupabaseSyncService()).publishVideoRecord(lecture);
+        status = 'Saved & published to Supabase (${edition.title}).';
+      } catch (e) {
+        status = 'Saved locally in ${edition.title}; Supabase note: $e';
+      }
+    }
+    _lastSyncStatus = status;
+    notifyListeners();
+    return status;
+  }
+
+  Future<String> pushToSupabase({SupabaseSyncService? service}) async {
+    _isSyncing = true;
+    notifyListeners();
+    try {
+      final client = service ?? SupabaseSyncService();
+      await client.pushStudySync(
+        profileId: _syncProfileId,
+        payload: {
+          'selected_goal': _selectedGoal,
+          'selected_edition': _selectedEdition.id,
+          'mcq_attempts': _mcqAttempts.map((k, v) => MapEntry(k, v.toJson())),
+          'completed_videos': _completedVideoIds.toList(),
+          'video_progress': _videoProgressSeconds,
+          'spark_reviews':
+              _sparkNextReviewAt.map((k, v) => MapEntry(k, v.toIso8601String())),
+        },
+      );
+      for (final lec in _cloudVideos) {
+        await client.publishVideoRecord(lec);
+      }
+      _lastSyncStatus =
+          'Synced progress & ${_cloudVideos.length} cloud videos to Supabase.';
+    } catch (e) {
+      _lastSyncStatus = 'Push failed: $e';
+    } finally {
+      _isSyncing = false;
+      notifyListeners();
+    }
+    return _lastSyncStatus!;
+  }
+
+  Future<String> syncFromSupabase({SupabaseSyncService? service}) async {
+    _isSyncing = true;
+    notifyListeners();
+    try {
+      final client = service ?? SupabaseSyncService();
+      final remoteVideos = await client.fetchCloudVideos();
+      final byId = {for (final v in _cloudVideos) v.id: v};
+      for (final rv in remoteVideos) {
+        byId[rv.id] = rv;
+      }
+      _cloudVideos
+        ..clear()
+        ..addAll(byId.values);
+      await _prefs?.setString(
+        _kCloudVideos,
+        jsonEncode(_cloudVideos.map((v) => v.toJson()).toList()),
+      );
+
+      final syncRow = await client.pullStudySync(_syncProfileId);
+      if (syncRow != null) {
+        final rawAttempts =
+            (syncRow['mcq_attempts'] as Map<String, dynamic>?) ?? {};
+        for (final entry in rawAttempts.entries) {
+          _mcqAttempts.putIfAbsent(
+            entry.key,
+            () => McqAttempt.fromJson(entry.value as Map<String, dynamic>),
+          );
+        }
+        final completed =
+            (syncRow['completed_videos'] as List<dynamic>?)?.cast<String>() ??
+                const [];
+        _completedVideoIds.addAll(completed);
+      }
+      _lastSyncStatus =
+          'Pulled ${remoteVideos.length} Supabase videos & study state.';
+    } catch (e) {
+      _lastSyncStatus = 'Pull failed: $e';
+    } finally {
+      _isSyncing = false;
+      notifyListeners();
+    }
+    return _lastSyncStatus!;
   }
 
   Future<void> resetStudyProgress() async {

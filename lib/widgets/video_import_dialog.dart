@@ -41,6 +41,8 @@ class _VideoImportDialogState extends State<_VideoImportDialog> {
   String? _selectedSubjectId;
   late PrepLadderEdition _selectedEdition;
   final TextEditingController _chapterController = TextEditingController();
+  final TextEditingController _titleController = TextEditingController();
+  final TextEditingController _urlController = TextEditingController();
   bool _busy = false;
   String? _statusMessage;
 
@@ -55,6 +57,8 @@ class _VideoImportDialogState extends State<_VideoImportDialog> {
   @override
   void dispose() {
     _chapterController.dispose();
+    _titleController.dispose();
+    _urlController.dispose();
     super.dispose();
   }
 
@@ -83,7 +87,7 @@ class _VideoImportDialogState extends State<_VideoImportDialog> {
       setState(() {
         _busy = false;
         _statusMessage = added > 0
-            ? 'Added $added FMGE video lecture(s) to your library!'
+            ? 'Added $added ${_selectedEdition.title} video lecture(s)!'
             : 'No new video files were added (already imported or unsupported).';
       });
     } catch (e) {
@@ -120,7 +124,7 @@ class _VideoImportDialogState extends State<_VideoImportDialog> {
       setState(() {
         _busy = false;
         _statusMessage = added > 0
-            ? 'Scanned folder and imported $added video lecture(s)!'
+            ? 'Scanned folder and imported $added ${_selectedEdition.title} lecture(s)!'
             : 'No new supported video files (.mp4, .mkv, .mov, .webm, .avi) found.';
       });
     } catch (e) {
@@ -130,6 +134,35 @@ class _VideoImportDialogState extends State<_VideoImportDialog> {
         _statusMessage = 'Could not scan folder: $e';
       });
     }
+  }
+
+  Future<void> _addCloudUrl() async {
+    final url = _urlController.text.trim();
+    if (url.isEmpty) {
+      setState(() => _statusMessage = 'Paste a video URL or Supabase link first.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _statusMessage = null;
+    });
+    final subjectId = _selectedSubjectId ?? FmgeSeedData.subjects.first.id;
+    final msg = await widget.appState.addCloudVideoUrl(
+      subjectId: subjectId,
+      edition: _selectedEdition,
+      title: _titleController.text.isEmpty
+          ? '${FmgeSeedData.subjectById(subjectId).shortName} (${_selectedEdition.shortLabel}) Lecture'
+          : _titleController.text,
+      chapter: _chapterController.text,
+      url: url,
+    );
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _statusMessage = msg;
+      _urlController.clear();
+      _titleController.clear();
+    });
   }
 
   @override
@@ -150,10 +183,10 @@ class _VideoImportDialogState extends State<_VideoImportDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Add your PrepLadder / FMGE lecture videos from your Android phone or Windows laptop. Supported: MP4, MKV, MOV, WEBM, AVI.',
+                'Upload local videos or link Supabase/stream URLs directly into ${_selectedEdition.title}.',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               DropdownButtonFormField<PrepLadderEdition>(
                 initialValue: _selectedEdition,
                 decoration: const InputDecoration(
@@ -206,7 +239,7 @@ class _VideoImportDialogState extends State<_VideoImportDialog> {
                   hintText: 'e.g. Cardiology, Neuroanatomy, Rapid Revision',
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               Row(
                 children: [
                   Expanded(
@@ -225,6 +258,41 @@ class _VideoImportDialogState extends State<_VideoImportDialog> {
                     ),
                   ),
                 ],
+              ),
+              const Divider(height: 24),
+              Text(
+                'Add Video Stream / Supabase Storage URL (${_selectedEdition.shortLabel})',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _titleController,
+                enabled: !_busy,
+                decoration: const InputDecoration(
+                  labelText: 'Lecture Title',
+                  hintText: 'e.g. 01 Upper Limb Plexus (Prep X)',
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _urlController,
+                enabled: !_busy,
+                decoration: const InputDecoration(
+                  labelText: 'Video Stream / Supabase URL',
+                  hintText: 'https://vmmyjyurfjwsrcjaoosx.supabase.co/storage/v1/...',
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.tonalIcon(
+                  onPressed: _busy ? null : _addCloudUrl,
+                  icon: const Icon(Icons.cloud_upload_rounded),
+                  label: Text('Add Cloud URL to ${_selectedEdition.title}'),
+                ),
               ),
               if (_busy) ...[
                 const SizedBox(height: 14),

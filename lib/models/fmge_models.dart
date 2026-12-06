@@ -77,10 +77,43 @@ enum McqDifficulty {
   final String label;
 }
 
+enum McqErrorTag {
+  conceptualGap('Conceptual Gap'),
+  sillyMistake('Silly Mistake'),
+  misreadStem('Misread Stem'),
+  memoryLapse('Memory Lapse'),
+  guesswork('Guesswork');
+
+  const McqErrorTag(this.label);
+  final String label;
+
+  static McqErrorTag? fromName(String? name) {
+    if (name == null) return null;
+    for (final tag in McqErrorTag.values) {
+      if (tag.name == name) return tag;
+    }
+    return null;
+  }
+}
+
+enum ProfGroup {
+  prof1('Prof 1'),
+  prof2('Prof 2'),
+  finalPart1('Final Prof Part: 1'),
+  finalPart2Major('Final Prof Part: 2 (Major)'),
+  finalPart2Minor('Final Prof Part: 2 (Minor)');
+
+  const ProfGroup(this.label);
+  final String label;
+}
+
 enum TestCategory {
   grand('Grand Tests'),
-  subject('Subject Tests'),
-  pyq('Recall / PYQ Tests');
+  rrr('RRR'),
+  te('T&E'),
+  mini('Mini Tests'),
+  subject('Subject Test'),
+  pyq('Past Exams');
 
   const TestCategory(this.label);
   final String label;
@@ -97,6 +130,10 @@ class FmgeSubject {
     required this.colorValue,
     required this.icon,
     required this.keywords,
+    this.profGroup = ProfGroup.finalPart2Major,
+    this.studyDays = 10,
+    this.qbankTotalCount = 60,
+    this.facultyBio = '',
   });
 
   final String id;
@@ -108,8 +145,40 @@ class FmgeSubject {
   final int colorValue;
   final IconData icon;
   final List<String> keywords;
+  final ProfGroup profGroup;
+  final int studyDays;
+  final int qbankTotalCount;
+  final String facultyBio;
 
   Color get color => Color(colorValue);
+}
+
+class LiveClassSession {
+  const LiveClassSession({
+    required this.id,
+    required this.subjectId,
+    required this.title,
+    required this.faculty,
+    required this.batchName,
+    required this.dateLabel,
+    required this.timeLabel,
+    required this.dayNumber,
+    this.edition = PrepLadderEdition.vXI,
+    this.isLiveNow = false,
+    this.durationMinutes = 60,
+  });
+
+  final String id;
+  final String subjectId;
+  final String title;
+  final String faculty;
+  final String batchName;
+  final String dateLabel;
+  final String timeLabel;
+  final int dayNumber;
+  final PrepLadderEdition edition;
+  final bool isLiveNow;
+  final int durationMinutes;
 }
 
 class VideoLecture {
@@ -257,10 +326,13 @@ class McqQuestion {
     required this.correctIndex,
     required this.explanation,
     required this.pearl,
+    this.edition = PrepLadderEdition.v6,
     this.difficulty = McqDifficulty.moderate,
     this.isPyq = false,
     this.pyqTag,
     this.peerCorrectPercent = 68,
+    this.imageAssetPath,
+    this.learningObjective,
   });
 
   final String id;
@@ -271,10 +343,13 @@ class McqQuestion {
   final int correctIndex;
   final String explanation;
   final String pearl;
+  final PrepLadderEdition edition;
   final McqDifficulty difficulty;
   final bool isPyq;
   final String? pyqTag;
   final int peerCorrectPercent;
+  final String? imageAssetPath;
+  final String? learningObjective;
 }
 
 class McqAttempt {
@@ -283,18 +358,21 @@ class McqAttempt {
     required this.selectedIndex,
     required this.isCorrect,
     required this.attemptedAt,
+    this.errorTag,
   });
 
   final String questionId;
   final int selectedIndex;
   final bool isCorrect;
   final DateTime attemptedAt;
+  final McqErrorTag? errorTag;
 
   Map<String, dynamic> toJson() => {
         'questionId': questionId,
         'selectedIndex': selectedIndex,
         'isCorrect': isCorrect,
         'attemptedAt': attemptedAt.toIso8601String(),
+        if (errorTag != null) 'errorTag': errorTag!.name,
       };
 
   factory McqAttempt.fromJson(Map<String, dynamic> json) {
@@ -304,6 +382,7 @@ class McqAttempt {
       isCorrect: json['isCorrect'] as bool,
       attemptedAt: DateTime.tryParse(json['attemptedAt'] as String? ?? '') ??
           DateTime.now(),
+      errorTag: McqErrorTag.fromName(json['errorTag'] as String?),
     );
   }
 }
@@ -317,6 +396,7 @@ class MockTest {
     required this.durationMinutes,
     required this.questionIds,
     this.subjectId,
+    this.edition = PrepLadderEdition.v6,
   });
 
   final String id;
@@ -326,6 +406,7 @@ class MockTest {
   final int durationMinutes;
   final List<String> questionIds;
   final String? subjectId;
+  final PrepLadderEdition edition;
 }
 
 class TestResult {
@@ -396,6 +477,8 @@ class TreasureCard {
     required this.summaryPoints,
     this.mnemonic,
     this.tableRows = const [],
+    this.imageAssetPath,
+    this.edition = PrepLadderEdition.v6,
     this.isCustom = false,
   });
 
@@ -406,6 +489,8 @@ class TreasureCard {
   final List<String> summaryPoints;
   final String? mnemonic;
   final List<List<String>> tableRows;
+  final String? imageAssetPath;
+  final PrepLadderEdition edition;
   final bool isCustom;
 
   Map<String, dynamic> toJson() => {
@@ -416,6 +501,8 @@ class TreasureCard {
         'summaryPoints': summaryPoints,
         'mnemonic': mnemonic,
         'tableRows': tableRows,
+        if (imageAssetPath != null) 'imageAssetPath': imageAssetPath,
+        'edition': edition.id,
         'isCustom': isCustom,
       };
 
@@ -432,7 +519,29 @@ class TreasureCard {
       tableRows: rawRows
           .map((row) => (row as List<dynamic>).cast<String>())
           .toList(),
+      imageAssetPath: json['imageAssetPath'] as String?,
+      edition: PrepLadderEdition.fromId(json['edition'] as String?),
       isCustom: json['isCustom'] as bool? ?? true,
     );
   }
+}
+
+class IntegratedEssential {
+  const IntegratedEssential({
+    required this.id,
+    required this.title,
+    required this.systemName,
+    required this.subjectIds,
+    required this.clinicalCorrelation,
+    required this.keyPoints,
+    this.imageAssetPath,
+  });
+
+  final String id;
+  final String title;
+  final String systemName;
+  final List<String> subjectIds;
+  final String clinicalCorrelation;
+  final List<String> keyPoints;
+  final String? imageAssetPath;
 }

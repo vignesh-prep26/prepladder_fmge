@@ -3,7 +3,12 @@ import 'package:flutter/material.dart';
 import '../models/fmge_models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/edition_selector_bar.dart';
+import 'bookmarks_analytics_screen.dart';
+import 'image_bank_prepai_screen.dart';
 import 'quiz_session_screen.dart';
+import 'streaks_stats_screen.dart';
+import 'treasures_screen.dart';
 
 class QBankScreen extends StatefulWidget {
   const QBankScreen({super.key, required this.appState});
@@ -16,17 +21,26 @@ class QBankScreen extends StatefulWidget {
 
 class _QBankScreenState extends State<QBankScreen> {
   final Set<String> _selectedSubjects = {};
+  final Set<ProfGroup> _expandedGroups = ProfGroup.values.toSet();
+  String _searchQuery = '';
   String _statusFilter = 'all'; // all, unattempted, incorrect, bookmarked
   bool _pyqOnly = false;
+  bool _ibqOnly = false;
   bool _examMode = false;
+  bool _includeAllEditions = false;
 
   List<McqQuestion> _buildFilteredQuestions(AppState appState) {
-    return appState.allQuestions.where((q) {
+    final qText = _searchQuery.trim().toLowerCase();
+    final sourcePool = _includeAllEditions
+        ? appState.allQuestions
+        : appState.activeEditionQuestions;
+    return sourcePool.where((q) {
       if (_selectedSubjects.isNotEmpty &&
           !_selectedSubjects.contains(q.subjectId)) {
         return false;
       }
       if (_pyqOnly && !q.isPyq) return false;
+      if (_ibqOnly && q.imageAssetPath == null) return false;
       final attempt = appState.attemptForQuestion(q.id);
       if (_statusFilter == 'unattempted' && attempt != null) return false;
       if (_statusFilter == 'incorrect' &&
@@ -35,6 +49,16 @@ class _QBankScreenState extends State<QBankScreen> {
       }
       if (_statusFilter == 'bookmarked' && !appState.isMcqBookmarked(q.id)) {
         return false;
+      }
+      if (qText.isNotEmpty) {
+        final subName = appState.subjects
+            .firstWhere((s) => s.id == q.subjectId,
+                orElse: () => appState.subjects.first)
+            .name
+            .toLowerCase();
+        return subName.contains(qText) ||
+            q.topic.toLowerCase().contains(qText) ||
+            q.stem.toLowerCase().contains(qText);
       }
       return true;
     }).toList();
@@ -63,10 +87,143 @@ class _QBankScreenState extends State<QBankScreen> {
   Widget build(BuildContext context) {
     final appState = widget.appState;
     final matching = _buildFilteredQuestions(appState);
+    final editionPool = appState.activeEditionQuestions;
+    final pyqQs = (editionPool.where((q) => q.isPyq).isNotEmpty
+            ? editionPool
+            : appState.allQuestions)
+        .where((q) => q.isPyq)
+        .toList();
+    final qText = _searchQuery.trim().toLowerCase();
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        EditionSelectorBar(appState: appState),
+        const SizedBox(height: 12),
+
+        // Search Bar (#10/#12)
+        TextField(
+          decoration: InputDecoration(
+            hintText: 'Search ${appState.selectedEdition.title} QBank...',
+            prefixIcon: const Icon(Icons.search_rounded),
+          ),
+          onChanged: (v) => setState(() => _searchQuery = v),
+        ),
+        const SizedBox(height: 12),
+
+        // Row 1 Quick Cards: QBank Tracker | Compete (#12)
+        Row(
+          children: [
+            Expanded(
+              child: _QBankToolTile(
+                icon: Icons.track_changes_rounded,
+                label: 'QBank Tracker',
+                color: AppColors.primary,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => StreaksStatsScreen(appState: appState),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _QBankToolTile(
+                icon: Icons.bolt_rounded,
+                label: 'Compete',
+                color: AppColors.violet,
+                onTap: () => _launchQuiz(pyqQs, 'Compete • Live MCQ Battle'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+
+        // Row 2 Mini Cards: PYQ's | Bookmarks | Custom Module (#12)
+        Row(
+          children: [
+            Expanded(
+              child: _QBankMiniTile(
+                icon: Icons.history_edu_rounded,
+                label: "PYQ's",
+                color: AppColors.amber,
+                onTap: () => _launchQuiz(pyqQs, 'FMGE PYQ Mega Bank'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _QBankMiniTile(
+                icon: Icons.bookmark_rounded,
+                label: 'Bookmarks',
+                color: AppColors.coral,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => Scaffold(
+                      appBar: AppBar(title: const Text('Bookmarks & Error File')),
+                      body: BookmarksAnalyticsScreen(appState: appState),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _QBankMiniTile(
+                icon: Icons.tune_rounded,
+                label: 'Custom Module',
+                color: AppColors.primary,
+                onTap: () => _launchQuiz(matching, 'Custom FMGE Module'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+
+        // Row 3: Treasures | SPARK Flashcard (#12)
+        Row(
+          children: [
+            Expanded(
+              child: _QBankToolTile(
+                icon: Icons.diamond_rounded,
+                label: 'Treasures',
+                color: AppColors.secondary,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => Scaffold(
+                      appBar: AppBar(title: const Text('Treasures')),
+                      body: TreasuresScreen(
+                        appState: appState,
+                        initialModeIndex: 0,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _QBankToolTile(
+                icon: Icons.style_rounded,
+                label: 'SPARK Flashcard',
+                color: AppColors.emerald,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => Scaffold(
+                      appBar: AppBar(title: const Text('SPARK Flashcards')),
+                      body: TreasuresScreen(
+                        appState: appState,
+                        initialModeIndex: 1,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+
+        // Custom QBank Module Builder
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -77,13 +234,14 @@ class _QBankScreenState extends State<QBankScreen> {
                   children: [
                     const Icon(Icons.tune_rounded, color: AppColors.violet),
                     const SizedBox(width: 8),
-                    Text(
-                      'Custom QBank Module Builder',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                    Expanded(
+                      child: Text(
+                        'Custom QBank Module Builder',
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
                     ),
-                    const Spacer(),
                     Chip(label: Text('${matching.length} MCQs matched')),
                   ],
                 ),
@@ -104,7 +262,8 @@ class _QBankScreenState extends State<QBankScreen> {
                           setState(() => _statusFilter = 'unattempted'),
                     ),
                     ChoiceChip(
-                      label: const Text('Incorrect Only'),
+                      label: Text(
+                          'Error File (${appState.errorFileQuestions.length})'),
                       selected: _statusFilter == 'incorrect',
                       onSelected: (_) =>
                           setState(() => _statusFilter = 'incorrect'),
@@ -119,6 +278,17 @@ class _QBankScreenState extends State<QBankScreen> {
                       label: const Text('FMGE PYQs Only'),
                       selected: _pyqOnly,
                       onSelected: (v) => setState(() => _pyqOnly = v),
+                    ),
+                    FilterChip(
+                      label: const Text('Image-Based (IBQs)'),
+                      selected: _ibqOnly,
+                      onSelected: (v) => setState(() => _ibqOnly = v),
+                    ),
+                    FilterChip(
+                      label: const Text('Include All Versions'),
+                      selected: _includeAllEditions,
+                      onSelected: (v) =>
+                          setState(() => _includeAllEditions = v),
                     ),
                   ],
                 ),
@@ -183,46 +353,262 @@ class _QBankScreenState extends State<QBankScreen> {
           ),
         ),
         const SizedBox(height: 20),
+
+        // Learning Modules grouped by Prof (#10 & #12)
         Text(
-          'Subject-Wise QBank',
+          'Learning Modules',
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w800,
               ),
         ),
-        const SizedBox(height: 10),
-        ...appState.subjects.map((subject) {
-          final qs = appState.allQuestions
-              .where((q) => q.subjectId == subject.id)
-              .toList();
-          final attempted = appState.subjectAttemptedCount(subject.id);
-          final acc = appState.subjectAccuracyPercent(subject.id);
+        const SizedBox(height: 8),
+        ...ProfGroup.values.map((group) {
+          final groupSubjects = appState.subjects.where((s) {
+            if (s.profGroup != group) return false;
+            if (qText.isEmpty) return true;
+            return s.name.toLowerCase().contains(qText);
+          }).toList();
+          if (groupSubjects.isEmpty) return const SizedBox.shrink();
+          final expanded = _expandedGroups.contains(group) || qText.isNotEmpty;
 
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Card(
-              child: ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: subject.color.withValues(alpha: 0.14),
-                  child: Icon(subject.icon, color: subject.color),
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => setState(() {
+                  if (expanded) {
+                    _expandedGroups.remove(group);
+                  } else {
+                    _expandedGroups.add(group);
+                  }
+                }),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        group.label,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                      Icon(expanded ? Icons.remove_rounded : Icons.add_rounded,
+                          size: 20),
+                    ],
+                  ),
                 ),
-                title: Text(
-                  subject.name,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              if (expanded)
+                ...groupSubjects.map((subject) {
+                  final sourcePool = _includeAllEditions
+                      ? appState.allQuestions
+                      : appState.activeEditionQuestions;
+                  final qs = sourcePool
+                      .where((q) => q.subjectId == subject.id)
+                      .toList();
+                  final attempted = appState.subjectAttemptedCount(subject.id);
+
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Card(
+                      child: ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor:
+                              subject.color.withValues(alpha: 0.14),
+                          child: Icon(subject.icon, color: subject.color),
+                        ),
+                        title: Text(
+                          subject.name,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: Text(
+                          '$attempted/${subject.qbankTotalCount} completed • ${qs.length} high-yield MCQs',
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: qs.isEmpty
+                            ? null
+                            : () => _launchQuiz(qs, '${subject.name} QBank'),
+                      ),
+                    ),
+                  );
+                }),
+              const Divider(height: 14),
+            ],
+          );
+        }),
+
+        // Revision Resources (#10: Blueprint & Rapid Revision V XI)
+        const SizedBox(height: 8),
+        Text(
+          'Revision Resources',
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+        ),
+        const SizedBox(height: 4),
+        Text('Quick Revision', style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 10),
+        Card(
+          child: ListTile(
+            leading: CircleAvatar(
+              backgroundColor: AppColors.primary.withValues(alpha: 0.14),
+              child: const Icon(Icons.auto_stories_rounded,
+                  color: AppColors.primary),
+            ),
+            title: Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Blueprint',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
                 ),
-                subtitle: Text(
-                  '${qs.length} high-yield MCQs • $attempted attempted${attempted > 0 ? ' • ${acc.toStringAsFixed(0)}% accuracy' : ''}',
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: AppColors.amber,
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  child: const Text(
+                    'NEW',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
                 ),
-                trailing: FilledButton.tonal(
-                  onPressed: qs.isEmpty
-                      ? null
-                      : () => _launchQuiz(qs, '${subject.name} QBank'),
-                  child: const Text('Practice'),
+              ],
+            ),
+            subtitle: const Text('2500+ key repeated topics from all modules'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ImageBankPrepAiScreen(
+                  appState: appState,
+                  initialTabIndex: 1,
                 ),
               ),
             ),
-          );
-        }),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Card(
+          child: ListTile(
+            leading: CircleAvatar(
+              backgroundColor: AppColors.amber.withValues(alpha: 0.14),
+              child: const Icon(Icons.bolt_rounded, color: AppColors.amber),
+            ),
+            title: const Text(
+              'Rapid Revision V XI',
+              style: TextStyle(fontWeight: FontWeight.w800),
+            ),
+            subtitle: const Text('A holistic solution for swift revision'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => Scaffold(
+                  appBar: AppBar(title: const Text('SPARK & Treasures XI')),
+                  body: TreasuresScreen(
+                    appState: appState,
+                    initialModeIndex: 1,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ],
+    );
+  }
+}
+
+class _QBankToolTile extends StatelessWidget {
+  const _QBankToolTile({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+          child: Row(
+            children: [
+              Icon(icon, color: color, size: 22),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _QBankMiniTile extends StatelessWidget {
+  const _QBankMiniTile({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+          child: Column(
+            children: [
+              Icon(icon, color: color, size: 22),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

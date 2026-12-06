@@ -4,7 +4,13 @@ import '../data/fmge_seed_data.dart';
 import '../models/fmge_models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/edition_selector_bar.dart';
+import '../widgets/medical_image_viewer.dart';
 import '../widgets/video_import_dialog.dart';
+import 'image_bank_prepai_screen.dart';
+import 'quiz_session_screen.dart';
+import 'streaks_stats_screen.dart';
+import 'treasures_screen.dart';
 import 'video_player_screen.dart';
 import 'videos_screen.dart';
 
@@ -23,7 +29,20 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  int _dailyQuestionIndex = 0;
   int? _dailySelectedOption;
+  bool _showDailyExplanation = false;
+
+  void _openTreasuresPage(BuildContext context, AppState appState) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('Treasures • SPARK • Integrated')),
+          body: TreasuresScreen(appState: appState),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +50,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final theme = Theme.of(context);
     final isWide = MediaQuery.of(context).size.width >= 900;
     final continueVideo = appState.continueWatchingLecture;
-    final dailyQ = appState.allQuestions.first;
+    final editionQs = appState.activeEditionQuestions;
+    final dailyPool = (editionQs.isNotEmpty ? editionQs : appState.allQuestions)
+        .take(5)
+        .toList();
+    final safeDailyIdx =
+        dailyPool.isEmpty ? 0 : _dailyQuestionIndex % dailyPool.length;
+    final dailyQ = dailyPool[safeDailyIdx];
     final dailyGoalProgress = appState.dailyMcqGoal == 0
         ? 0.0
         : (appState.todayMcqCount / appState.dailyMcqGoal).clamp(0.0, 1.0);
@@ -39,11 +64,17 @@ class _HomeScreenState extends State<HomeScreen> {
     return ListView(
       padding: EdgeInsets.all(isWide ? 24 : 16),
       children: [
+        EditionSelectorBar(appState: appState),
+        const SizedBox(height: 14),
         _buildHeroBanner(context, appState, dailyGoalProgress),
         const SizedBox(height: 16),
         _buildEditionShowcaseCard(context, appState, isWide),
         const SizedBox(height: 18),
-        if (appState.playableLectures.isEmpty) ...[
+        _buildMostWatchedSection(context, appState),
+        const SizedBox(height: 18),
+        _buildCuratedAndFocusSection(context, appState),
+        const SizedBox(height: 18),
+        if (appState.activePlayableLectures.isEmpty) ...[
           _buildImportPromptCard(context, appState),
           const SizedBox(height: 18),
         ],
@@ -65,7 +96,13 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(width: 18),
               Expanded(
                 flex: 6,
-                child: _buildDailyQuestionCard(context, appState, dailyQ),
+                child: _buildDailyQuestionCard(
+                  context,
+                  appState,
+                  dailyQ,
+                  safeDailyIdx,
+                  dailyPool.length,
+                ),
               ),
             ],
           )
@@ -76,7 +113,13 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
           _buildQuickActionsCard(context),
           const SizedBox(height: 16),
-          _buildDailyQuestionCard(context, appState, dailyQ),
+          _buildDailyQuestionCard(
+            context,
+            appState,
+            dailyQ,
+            safeDailyIdx,
+            dailyPool.length,
+          ),
         ],
         const SizedBox(height: 22),
         Row(
@@ -96,6 +139,8 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 10),
         _buildTopSubjectsStrip(context, appState),
+        const SizedBox(height: 20),
+        _buildReferAndWatermarkSection(context),
       ],
     );
   }
@@ -255,7 +300,20 @@ class _HomeScreenState extends State<HomeScreen> {
                       width: tileWidth,
                       child: InkWell(
                         borderRadius: BorderRadius.circular(12),
-                        onTap: () => widget.onNavigateTab(f.tab),
+                        onTap: () {
+                          if (f.tab == 4) {
+                            _openTreasuresPage(context, appState);
+                          } else if (f.tab == 5) {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) =>
+                                    StreaksStatsScreen(appState: appState),
+                              ),
+                            );
+                          } else {
+                            widget.onNavigateTab(f.tab);
+                          }
+                        },
                         child: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
@@ -338,6 +396,11 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
+        image: const DecorationImage(
+          image: AssetImage('assets/images/app_hero_banner.jpg'),
+          fit: BoxFit.cover,
+          opacity: 0.25,
+        ),
         gradient: LinearGradient(
           colors: gradientColors,
           begin: Alignment.topLeft,
@@ -417,7 +480,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            '${edition.tagline} • ${appState.playableLectures.length} local videos ready • ${appState.totalAttemptedMcqs} MCQs solved',
+            '${edition.tagline} • ${appState.activePlayableLectures.length} ${edition.title} videos ready • ${appState.totalAttemptedMcqs} MCQs solved',
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.9),
               fontSize: 13,
@@ -470,6 +533,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildImportPromptCard(BuildContext context, AppState appState) {
+    final ed = appState.selectedEdition;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -479,32 +543,37 @@ class _HomeScreenState extends State<HomeScreen> {
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.12),
+                color: ed.accentColor.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: const Icon(Icons.video_call_rounded,
-                  color: AppColors.primary, size: 28),
+              child: Icon(Icons.video_call_rounded,
+                  color: ed.accentColor, size: 28),
             ),
             const SizedBox(width: 14),
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Add Your FMGE Lecture Videos',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                    'Add Your ${ed.title} Lecture Videos',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700, fontSize: 15),
                   ),
-                  SizedBox(height: 2),
+                  const SizedBox(height: 2),
                   Text(
-                    'Pick video files or scan a folder on Android or Windows to auto-organize lectures across all 19 subjects.',
-                    style: TextStyle(fontSize: 13),
+                    'This library is dedicated to ${ed.title} (separate from other versions). Pick files or scan a folder to upload ${ed.title} videos.',
+                    style: const TextStyle(fontSize: 13),
                   ),
                 ],
               ),
             ),
             const SizedBox(width: 12),
             FilledButton.icon(
-              onPressed: () => showVideoImportDialog(context, appState),
+              onPressed: () => showVideoImportDialog(
+                context,
+                appState,
+                preselectedEdition: ed,
+              ),
               icon: const Icon(Icons.add_rounded),
               label: const Text('Add Videos'),
             ),
@@ -615,25 +684,51 @@ class _HomeScreenState extends State<HomeScreen> {
         icon: Icons.play_lesson_rounded,
         label: 'Video Lectures',
         color: AppColors.primary,
-        tab: 1,
+        onTap: () => widget.onNavigateTab(1),
       ),
       (
         icon: Icons.quiz_rounded,
         label: 'Custom QBank',
         color: AppColors.violet,
-        tab: 2,
+        onTap: () => widget.onNavigateTab(2),
       ),
       (
         icon: Icons.assignment_turned_in_rounded,
         label: 'Grand Tests',
         color: AppColors.emerald,
-        tab: 3,
+        onTap: () => widget.onNavigateTab(3),
       ),
       (
         icon: Icons.auto_awesome_rounded,
         label: 'Treasures',
         color: AppColors.amber,
-        tab: 4,
+        onTap: () => _openTreasuresPage(context, widget.appState),
+      ),
+      (
+        icon: Icons.photo_library_rounded,
+        label: 'Image Bank & LRR',
+        color: AppColors.secondary,
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => ImageBankPrepAiScreen(
+              appState: widget.appState,
+              initialTabIndex: 0,
+            ),
+          ),
+        ),
+      ),
+      (
+        icon: Icons.psychology_rounded,
+        label: 'PrepAI Helper',
+        color: AppColors.coral,
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => ImageBankPrepAiScreen(
+              appState: widget.appState,
+              initialTabIndex: 2,
+            ),
+          ),
+        ),
       ),
     ];
 
@@ -656,11 +751,11 @@ class _HomeScreenState extends State<HomeScreen> {
               physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: 10,
               crossAxisSpacing: 10,
-              childAspectRatio: 2.5,
+              childAspectRatio: 2.35,
               children: actions.map((item) {
                 return InkWell(
                   borderRadius: BorderRadius.circular(12),
-                  onTap: () => widget.onNavigateTab(item.tab),
+                  onTap: item.onTap,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     decoration: BoxDecoration(
@@ -677,6 +772,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         Expanded(
                           child: Text(
                             item.label,
+                            maxLines: 2,
                             style: const TextStyle(fontWeight: FontWeight.w600),
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -693,10 +789,490 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _buildMostWatchedSection(BuildContext context, AppState appState) {
+    final featured = appState.activeEditionLectures.take(4).toList();
+    if (featured.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'MOST WATCHED • ${appState.selectedEdition.title.toUpperCase()}',
+          style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.6,
+              ),
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 186,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: featured.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (ctx, idx) {
+              final lec = featured[idx];
+              final subject = FmgeSeedData.subjectById(lec.subjectId);
+              return SizedBox(
+                width: 270,
+                child: Card(
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: InkWell(
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => VideoPlayerScreen(
+                                appState: appState,
+                                lecture: lec,
+                              ),
+                            ),
+                          ),
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  const Color(0xFF0F2942),
+                                  subject.color.withValues(alpha: 0.85),
+                                ],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                            ),
+                            child: Stack(
+                              children: [
+                                Positioned(
+                                  right: 0,
+                                  top: 0,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.amber,
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      '#${idx + 1}',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    Text(
+                                      subject.name.toUpperCase(),
+                                      style: const TextStyle(
+                                        color: Colors.white70,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      lec.title,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      lec.faculty,
+                                      style: const TextStyle(
+                                        color: Colors.white70,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: InkWell(
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => VideoPlayerScreen(
+                                    appState: appState,
+                                    lecture: lec,
+                                  ),
+                                ),
+                              ),
+                              child: const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 10),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(Icons.description_outlined,
+                                        size: 16, color: AppColors.emerald),
+                                    SizedBox(width: 6),
+                                    Text('Notes',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12)),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(
+                            height: 24,
+                            child: VerticalDivider(width: 1),
+                          ),
+                          Expanded(
+                            child: InkWell(
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => QuizSessionScreen(
+                                    appState: appState,
+                                    title: '${subject.shortName} QBank',
+                                    questions: appState.allQuestions
+                                        .where((q) => q.subjectId == subject.id)
+                                        .toList(),
+                                  ),
+                                ),
+                              ),
+                              child: const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 10),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(Icons.quiz_outlined,
+                                        size: 16, color: AppColors.amber),
+                                    SizedBox(width: 6),
+                                    Text('Qbank',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12)),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCuratedAndFocusSection(
+    BuildContext context,
+    AppState appState,
+  ) {
+    final recallPool =
+        appState.allQuestions.where((q) => q.isPyq).take(10).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Compete LIVE card (zip1 #1/#2)
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.bolt_rounded,
+                      color: AppColors.primary, size: 26),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          const Text(
+                            'Compete',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(5),
+                              border: Border.all(color: AppColors.coral),
+                            ),
+                            child: const Text(
+                              '• LIVE',
+                              style: TextStyle(
+                                color: AppColors.coral,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Challenge peers in live MCQ battles',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                FilledButton(
+                  onPressed: recallPool.isEmpty
+                      ? null
+                      : () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => QuizSessionScreen(
+                                appState: appState,
+                                title: 'Compete • Live MCQ Battle',
+                                questions: recallPool,
+                              ),
+                            ),
+                          ),
+                  child: const Text('Start'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        // CURATED FOR YOU bright banner (zip1 #2)
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            gradient: const LinearGradient(
+              colors: [Color(0xFF2D81F7), Color(0xFF229CD8)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Free Videos & Qbank',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Watch expert videos & practice with QBank for free',
+                style: TextStyle(color: Colors.white70, fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: AppColors.primary,
+                    ),
+                    onPressed: () => widget.onNavigateTab(1),
+                    child: const Text('Free Videos'),
+                  ),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: AppColors.primary,
+                    ),
+                    onPressed: () => widget.onNavigateTab(2),
+                    child: const Text('Free QBank'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        // TODAY'S FOCUS Grand Test 07 card (zip1 #2)
+        Card(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () => widget.onNavigateTab(3),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: AppColors.emerald.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(Icons.emoji_events_rounded,
+                        color: AppColors.emerald),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: AppColors.coral.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: const Text(
+                            "TODAY'S FOCUS • LIVE",
+                            style: TextStyle(
+                              color: AppColors.coral,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'FMGE Grand test 07',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15,
+                          ),
+                        ),
+                        Text(
+                          '300 Ques • 300 Mins • 260 attempting',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildReferAndWatermarkSection(BuildContext context) {
+    return Column(
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'REFER & EARN',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Unlock milestone rewards',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Share your study streak & refer peers for Flat 9% rewards.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                FilledButton(
+                  onPressed: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Referral code PREP-FMGE copied!'),
+                      ),
+                    );
+                  },
+                  child: const Text('Refer now'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 24),
+        Opacity(
+          opacity: 0.30,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: const [
+              Text(
+                'MAKE IT ',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.4,
+                ),
+              ),
+              Icon(Icons.psychology_rounded, size: 24),
+              Text(
+                ' STICK',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.4,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+
   Widget _buildDailyQuestionCard(
     BuildContext context,
     AppState appState,
     McqQuestion q,
+    int dailyIdx,
+    int totalDaily,
   ) {
     final subject = FmgeSeedData.subjectById(q.subjectId);
     final answered = _dailySelectedOption != null;
@@ -720,13 +1296,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                if (q.pyqTag != null) ...[
-                  const SizedBox(width: 8),
-                  Chip(
-                    label: Text(q.pyqTag!),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ],
+                Chip(
+                  label: Text(subject.phase.label.toUpperCase()),
+                  backgroundColor: AppColors.primary.withValues(alpha: 0.12),
+                  visualDensity: VisualDensity.compact,
+                ),
               ],
             ),
             const SizedBox(height: 8),
@@ -743,6 +1317,14 @@ class _HomeScreenState extends State<HomeScreen> {
               q.stem,
               style: const TextStyle(fontSize: 14, height: 1.45),
             ),
+            if (q.imageAssetPath != null) ...[
+              const SizedBox(height: 10),
+              MedicalImageCard(
+                assetPath: q.imageAssetPath!,
+                caption: q.topic,
+                height: 150,
+              ),
+            ],
             const SizedBox(height: 12),
             ...List.generate(q.options.length, (idx) {
               final isSelected = _dailySelectedOption == idx;
@@ -780,13 +1362,29 @@ class _HomeScreenState extends State<HomeScreen> {
                                 : Theme.of(context).dividerColor,
                       ),
                     ),
-                    child: Text('${String.fromCharCode(65 + idx)}. ${q.options[idx]}'),
+                    child: Text(
+                      answered && isCorrect
+                          ? '${String.fromCharCode(65 + idx)}. ${q.options[idx]} [${q.peerCorrectPercent}%]'
+                          : '${String.fromCharCode(65 + idx)}. ${q.options[idx]}',
+                    ),
                   ),
                 ),
               );
             }),
-            if (answered) ...[
-              const SizedBox(height: 8),
+            if (answered)
+              Center(
+                child: TextButton(
+                  onPressed: () => setState(
+                      () => _showDailyExplanation = !_showDailyExplanation),
+                  child: Text(
+                    _showDailyExplanation
+                        ? 'HIDE EXPLANATION'
+                        : 'VIEW EXPLANATION >',
+                  ),
+                ),
+              ),
+            if (answered && _showDailyExplanation) ...[
+              const SizedBox(height: 6),
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
@@ -814,6 +1412,45 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ],
+            const Divider(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  TextButton(
+                    onPressed: dailyIdx > 0
+                        ? () => setState(() {
+                              _dailyQuestionIndex = dailyIdx - 1;
+                              _dailySelectedOption = null;
+                              _showDailyExplanation = false;
+                            })
+                        : null,
+                    child: const Text('< PREV'),
+                  ),
+                  Text(
+                    'Question ${dailyIdx + 1} of $totalDaily',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: dailyIdx + 1 < totalDaily
+                        ? () => setState(() {
+                              _dailyQuestionIndex = dailyIdx + 1;
+                              _dailySelectedOption = null;
+                              _showDailyExplanation = false;
+                            })
+                        : null,
+                    child: const Text('NEXT >'),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -829,7 +1466,10 @@ class _HomeScreenState extends State<HomeScreen> {
       spacing: 12,
       runSpacing: 12,
       children: featured.map((subject) {
-        final lectures = appState.lecturesForSubject(subject.id);
+        final lectures = appState.lecturesForSubject(
+          subject.id,
+          edition: appState.selectedEdition,
+        );
         final playable = lectures.where((l) => l.hasPlayableSource).length;
         return SizedBox(
           width: 240,
@@ -842,6 +1482,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     builder: (_) => SubjectLecturesScreen(
                       appState: appState,
                       subject: subject,
+                      editionFilter: appState.selectedEdition,
                     ),
                   ),
                 );

@@ -7,20 +7,126 @@ import '../data/fmge_seed_data.dart';
 import '../models/fmge_models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/edition_selector_bar.dart';
+import '../widgets/medical_image_viewer.dart';
 import 'quiz_session_screen.dart';
 
-class TestsScreen extends StatelessWidget {
+class TestsScreen extends StatefulWidget {
   const TestsScreen({super.key, required this.appState});
 
   final AppState appState;
 
   @override
+  State<TestsScreen> createState() => _TestsScreenState();
+}
+
+class _TestsScreenState extends State<TestsScreen> {
+  TestCategory? _selectedCategory; // null = All / Grand default mix
+  bool _pastExamsMode = false;
+  String _query = '';
+
+  @override
   Widget build(BuildContext context) {
+    final appState = widget.appState;
     final results = appState.testResults;
+    final qText = _query.trim().toLowerCase();
+    final editionTests = appState.activeEditionTests;
+
+    final visibleTests = editionTests.where((test) {
+      if (_pastExamsMode && test.category != TestCategory.pyq) return false;
+      if (!_pastExamsMode &&
+          _selectedCategory != null &&
+          test.category != _selectedCategory) {
+        return false;
+      }
+      if (qText.isNotEmpty) {
+        return test.title.toLowerCase().contains(qText) ||
+            test.subtitle.toLowerCase().contains(qText);
+      }
+      return true;
+    }).toList();
+
+    const categoryChips = [
+      (label: 'All Tests', cat: null),
+      (label: 'Grand Tests', cat: TestCategory.grand),
+      (label: 'RRR', cat: TestCategory.rrr),
+      (label: 'T&E', cat: TestCategory.te),
+      (label: 'Mini Tests', cat: TestCategory.mini),
+      (label: 'Subject Test', cat: TestCategory.subject),
+    ];
+
+    const yearMocks = [
+      (year: 'Year 2026', count: '27 tests'),
+      (year: 'Year 2025', count: '24 tests'),
+      (year: 'Year 2024', count: '16 tests'),
+    ];
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        EditionSelectorBar(appState: appState),
+        const SizedBox(height: 12),
+        TextField(
+          decoration: InputDecoration(
+            hintText: 'Search ${appState.selectedEdition.title} Tests...',
+            prefixIcon: const Icon(Icons.search_rounded),
+          ),
+          onChanged: (v) => setState(() => _query = v),
+        ),
+        const SizedBox(height: 12),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: categoryChips.map((item) {
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text(item.label),
+                  selected: !_pastExamsMode && _selectedCategory == item.cat,
+                  onSelected: (_) => setState(() {
+                    _pastExamsMode = false;
+                    _selectedCategory = item.cat;
+                  }),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: !_pastExamsMode
+                      ? AppColors.primary.withValues(alpha: 0.14)
+                      : null,
+                ),
+                onPressed: () => setState(() => _pastExamsMode = false),
+                icon: Icon(
+                  Icons.check_rounded,
+                  size: 18,
+                  color: !_pastExamsMode ? AppColors.primary : null,
+                ),
+                label: const Text('Mock Tests'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: _pastExamsMode
+                      ? AppColors.primary.withValues(alpha: 0.12)
+                      : null,
+                ),
+                onPressed: () => setState(() => _pastExamsMode = true),
+                icon: const Icon(Icons.history_edu_rounded, size: 18),
+                label: const Text('Past Exams'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
         Text(
           'FMGE Test Series',
           style: Theme.of(context).textTheme.titleLarge?.copyWith(
@@ -29,15 +135,18 @@ class TestsScreen extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          'Timed Grand Tests, Subject Assessments, and Previous Year FMGE Recall Tests with review palette.',
-          style: Theme.of(context).textTheme.bodyMedium,
+          'DECEMBER 2026 • Timed Grand Tests, RRR, T&E & Past Exam Recall',
+          style: Theme.of(context).textTheme.bodySmall,
         ),
-        const SizedBox(height: 16),
-        ...appState.allTests.map((test) {
+        const SizedBox(height: 12),
+        ...visibleTests.map((test) {
           final color = switch (test.category) {
             TestCategory.grand => AppColors.primary,
-            TestCategory.pyq => AppColors.amber,
+            TestCategory.rrr => AppColors.amber,
+            TestCategory.te => AppColors.violet,
+            TestCategory.mini => AppColors.secondary,
             TestCategory.subject => AppColors.emerald,
+            TestCategory.pyq => AppColors.coral,
           };
 
           return Padding(
@@ -112,6 +221,53 @@ class TestsScreen extends StatelessWidget {
             ),
           );
         }),
+
+        // YEAR WISE MOCK TESTS (#7/#9/#11)
+        const SizedBox(height: 12),
+        const Text(
+          'YEAR WISE MOCK TESTS',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.5,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          child: Column(
+            children: yearMocks.asMap().entries.map((entry) {
+              final ym = entry.value;
+              return Column(
+                children: [
+                  if (entry.key > 0) const Divider(height: 1),
+                  ListTile(
+                    title: Text(
+                      ym.year,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: Text(ym.count),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () {
+                      final pyqs = appState.allQuestions
+                          .where((q) => q.isPyq)
+                          .toList();
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => QuizSessionScreen(
+                            appState: appState,
+                            title: '${ym.year} FMGE Mock Archive',
+                            questions: pyqs,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              );
+            }).toList(),
+          ),
+        ),
+
         const SizedBox(height: 20),
         Text(
           'Recent Test Results',
@@ -382,6 +538,14 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
                     height: 1.5,
                   ),
                 ),
+                if (q.imageAssetPath != null) ...[
+                  const SizedBox(height: 12),
+                  MedicalImageCard(
+                    assetPath: q.imageAssetPath!,
+                    caption: '${subject.name} • ${q.topic}',
+                    height: 190,
+                  ),
+                ],
                 const SizedBox(height: 16),
                 ...List.generate(q.options.length, (optIdx) {
                   final isSelected = selected == optIdx;

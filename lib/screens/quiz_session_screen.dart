@@ -4,6 +4,7 @@ import '../data/fmge_seed_data.dart';
 import '../models/fmge_models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/medical_image_viewer.dart';
 
 class QuizSessionScreen extends StatefulWidget {
   const QuizSessionScreen({
@@ -214,6 +215,14 @@ class _QuizSessionScreenState extends State<QuizSessionScreen> {
                         height: 1.5,
                       ),
                     ),
+                    if (_current.imageAssetPath != null) ...[
+                      const SizedBox(height: 14),
+                      MedicalImageCard(
+                        assetPath: _current.imageAssetPath!,
+                        caption: '${subject.name} • ${_current.topic}',
+                        height: 210,
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     ...List.generate(_current.options.length, (optIdx) {
                       final isSelected = selected == optIdx;
@@ -340,10 +349,58 @@ class _QuizSessionScreenState extends State<QuizSessionScreen> {
                                 ],
                               ),
                               const SizedBox(height: 10),
+                              if (_current.learningObjective != null) ...[
+                                Container(
+                                  width: double.infinity,
+                                  margin: const EdgeInsets.only(bottom: 10),
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.emerald
+                                        .withValues(alpha: 0.10),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Text(
+                                    'Learning Objective: ${_current.learningObjective!}',
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
                               Text(
                                 _current.explanation,
                                 style: const TextStyle(height: 1.45),
                               ),
+                              if (selected != null &&
+                                  selected != _current.correctIndex) ...[
+                                const SizedBox(height: 12),
+                                const Text(
+                                  'Tag Error Reason (Error File):',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: McqErrorTag.values.map((tag) {
+                                    final activeTag = widget.appState
+                                            .attemptForQuestion(_current.id)
+                                            ?.errorTag ==
+                                        tag;
+                                    return ChoiceChip(
+                                      label: Text(tag.label),
+                                      selected: activeTag,
+                                      visualDensity: VisualDensity.compact,
+                                      onSelected: (_) => widget.appState
+                                          .tagMcqError(_current.id, tag),
+                                    );
+                                  }).toList(),
+                                ),
+                              ],
                               const SizedBox(height: 12),
                               Container(
                                 width: double.infinity,

@@ -23,12 +23,28 @@ class PrepLadderFmgeApp extends StatelessWidget {
     return ListenableBuilder(
       listenable: appState,
       builder: (context, _) {
+        final seed = Color(appState.accentColorValue);
         return MaterialApp(
           title: 'PrepLadder FMGE',
           debugShowCheckedModeBanner: false,
-          theme: AppTheme.light(),
-          darkTheme: AppTheme.dark(),
+          theme: AppTheme.light(
+            seedColor: seed,
+            cardRadius: appState.cardRadius,
+          ),
+          darkTheme: AppTheme.dark(
+            seedColor: seed,
+            cardRadius: appState.cardRadius,
+          ),
           themeMode: appState.isDarkMode ? ThemeMode.dark : ThemeMode.light,
+          builder: (context, child) {
+            final mq = MediaQuery.of(context);
+            return MediaQuery(
+              data: mq.copyWith(
+                textScaler: TextScaler.linear(appState.textScale),
+              ),
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
           home: AppShell(appState: appState),
         );
       },

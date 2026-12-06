@@ -4,11 +4,18 @@ import '../data/fmge_seed_data.dart';
 import '../models/fmge_models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/edition_selector_bar.dart';
+import '../widgets/medical_image_viewer.dart';
 
 class TreasuresScreen extends StatefulWidget {
-  const TreasuresScreen({super.key, required this.appState});
+  const TreasuresScreen({
+    super.key,
+    required this.appState,
+    this.initialModeIndex = 0,
+  });
 
   final AppState appState;
+  final int initialModeIndex;
 
   @override
   State<TreasuresScreen> createState() => _TreasuresScreenState();
@@ -17,9 +24,15 @@ class TreasuresScreen extends StatefulWidget {
 class _TreasuresScreenState extends State<TreasuresScreen> {
   String _query = '';
   String? _subjectFilter;
-  bool _flashcardMode = false;
+  late int _modeIndex; // 0 = List, 1 = SPARK Flashcards, 2 = Integrated
   int _flashIndex = 0;
   bool _flashRevealed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _modeIndex = widget.initialModeIndex.clamp(0, 2);
+  }
 
   Future<void> _showAddTreasureDialog() async {
     var subjectId = FmgeSeedData.subjects.first.id;
@@ -109,50 +122,75 @@ class _TreasuresScreenState extends State<TreasuresScreen> {
   @override
   Widget build(BuildContext context) {
     final appState = widget.appState;
-    final items = appState.allTreasures.where((t) {
-      if (_subjectFilter != null && t.subjectId != _subjectFilter) return false;
-      if (_query.trim().isNotEmpty) {
-        final q = _query.toLowerCase();
-        return t.title.toLowerCase().contains(q) ||
-            t.summaryPoints.any((p) => p.toLowerCase().contains(q));
-      }
-      return true;
-    }).toList();
+    return ListenableBuilder(
+      listenable: appState,
+      builder: (context, _) {
+        final items = appState.activeEditionTreasures.where((t) {
+          if (_subjectFilter != null && t.subjectId != _subjectFilter) {
+            return false;
+          }
+          if (_query.trim().isNotEmpty) {
+            final q = _query.toLowerCase();
+            return t.title.toLowerCase().contains(q) ||
+                t.summaryPoints.any((p) => p.toLowerCase().contains(q));
+          }
+          return true;
+        }).toList();
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: Column(
-            children: [
-              Row(
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Column(
                 children: [
-                  Expanded(
-                    child: TextField(
-                      decoration: const InputDecoration(
-                        hintText: 'Search Treasures, formulas, antidotes...',
-                        prefixIcon: Icon(Icons.search_rounded),
+                  EditionSelectorBar(appState: appState, compact: true),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          decoration: InputDecoration(
+                            hintText:
+                                'Search ${appState.selectedEdition.title} Treasures...',
+                            prefixIcon: const Icon(Icons.search_rounded),
+                          ),
+                          onChanged: (v) => setState(() => _query = v),
+                        ),
                       ),
-                      onChanged: (v) => setState(() => _query = v),
-                    ),
+                      const SizedBox(width: 8),
+                      FilledButton.icon(
+                        onPressed: _showAddTreasureDialog,
+                        icon: const Icon(Icons.add_rounded),
+                        label: const Text('Add'),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  OutlinedButton.icon(
-                    onPressed: () => setState(() {
-                      _flashcardMode = !_flashcardMode;
+                  const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ChoiceChip(
+                    avatar: const Icon(Icons.view_list_rounded, size: 16),
+                    label: const Text('List'),
+                    selected: _modeIndex == 0,
+                    onSelected: (_) => setState(() => _modeIndex = 0),
+                  ),
+                  ChoiceChip(
+                    avatar: const Icon(Icons.bolt_rounded, size: 16),
+                    label: Text('SPARK (${appState.sparkDueCount})'),
+                    selected: _modeIndex == 1,
+                    onSelected: (_) => setState(() {
+                      _modeIndex = 1;
                       _flashIndex = 0;
                       _flashRevealed = false;
                     }),
-                    icon: Icon(_flashcardMode
-                        ? Icons.view_list_rounded
-                        : Icons.style_rounded),
-                    label: Text(_flashcardMode ? 'List' : 'Flashcards'),
                   ),
-                  const SizedBox(width: 8),
-                  FilledButton.icon(
-                    onPressed: _showAddTreasureDialog,
-                    icon: const Icon(Icons.add_rounded),
-                    label: const Text('Add'),
+                  ChoiceChip(
+                    avatar: const Icon(Icons.hub_rounded, size: 16),
+                    label: const Text('Integrated'),
+                    selected: _modeIndex == 2,
+                    onSelected: (_) => setState(() => _modeIndex = 2),
                   ),
                 ],
               ),
@@ -185,35 +223,84 @@ class _TreasuresScreenState extends State<TreasuresScreen> {
           ),
         ),
         Expanded(
-          child: items.isEmpty
-              ? const Center(child: Text('No Treasures match your filter.'))
-              : (_flashcardMode
-                  ? _buildFlashcardView(context, items)
-                  : ListView.builder(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: items.length,
-                      itemBuilder: (ctx, idx) =>
-                          _buildTreasureCard(context, appState, items[idx]),
-                    )),
-        ),
-      ],
+          child: _modeIndex == 2
+              ? _buildIntegratedView(context, appState)
+              : items.isEmpty
+                  ? const Center(child: Text('No Treasures match your filter.'))
+                  : (_modeIndex == 1
+                      ? _buildFlashcardView(context, appState, items)
+                      : ListView.builder(
+                          padding: const EdgeInsets.all(16),
+                          itemCount: items.length,
+                          itemBuilder: (ctx, idx) =>
+                              _buildTreasureCard(context, appState, items[idx]),
+                        )),
+            ),
+          ],
+        );
+      },
     );
   }
 
-  Widget _buildFlashcardView(BuildContext context, List<TreasureCard> items) {
+  Widget _buildFlashcardView(
+    BuildContext context,
+    AppState appState,
+    List<TreasureCard> items,
+  ) {
     final safeIdx = _flashIndex % items.length;
     final card = items[safeIdx];
     final subject = FmgeSeedData.subjectById(card.subjectId);
+    final isDue = appState.isSparkDue(card.id);
+    final nextReview = appState.sparkNextReviewFor(card.id);
+    final statusLabel = isDue
+        ? 'SPARK Due Now'
+        : 'Next review in ${nextReview != null ? nextReview.difference(DateTime.now()).inDays.clamp(1, 30) : 1}d';
+
+    Future<void> gradeCard(int days) async {
+      await appState.recordSparkReview(card.id, days);
+      if (!mounted) return;
+      setState(() {
+        _flashIndex = (safeIdx + 1) % items.length;
+        _flashRevealed = false;
+      });
+    }
 
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 600),
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text('Card ${safeIdx + 1} of ${items.length} • ${subject.name}'),
+              Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  Text('SPARK • ${safeIdx + 1} / ${items.length} • ${subject.name}'),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: (isDue ? AppColors.amber : AppColors.emerald)
+                          .withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      statusLabel,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: isDue ? AppColors.amber : AppColors.emerald,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 14),
               InkWell(
                 borderRadius: BorderRadius.circular(20),
@@ -233,10 +320,19 @@ class _TreasuresScreenState extends State<TreasuresScreen> {
                             fontWeight: FontWeight.w800,
                           ),
                         ),
+                        if (card.imageAssetPath != null) ...[
+                          const SizedBox(height: 12),
+                          MedicalImageCard(
+                            assetPath: card.imageAssetPath!,
+                            caption: '${subject.shortName} • Visual Aid',
+                            height: 160,
+                          ),
+                        ],
                         const SizedBox(height: 16),
                         if (!_flashRevealed)
                           const Text(
                             'Tap card to reveal High-Yield Revision Points',
+                            textAlign: TextAlign.center,
                             style: TextStyle(color: AppColors.primary),
                           )
                         else ...[
@@ -273,9 +369,42 @@ class _TreasuresScreenState extends State<TreasuresScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              const SizedBox(height: 14),
+              if (_flashRevealed) ...[
+                const Text(
+                  'Rate recall to schedule next SPARK interval:',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton(
+                      onPressed: () => gradeCard(1),
+                      child: const Text('Again (1d)'),
+                    ),
+                    OutlinedButton(
+                      onPressed: () => gradeCard(3),
+                      child: const Text('Hard (3d)'),
+                    ),
+                    FilledButton(
+                      onPressed: () => gradeCard(7),
+                      child: const Text('Good (7d)'),
+                    ),
+                    FilledButton.tonal(
+                      onPressed: () => gradeCard(14),
+                      child: const Text('Easy (14d)'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+              ],
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 12,
+                runSpacing: 8,
                 children: [
                   OutlinedButton(
                     onPressed: () => setState(() {
@@ -285,7 +414,6 @@ class _TreasuresScreenState extends State<TreasuresScreen> {
                     }),
                     child: const Text('Previous'),
                   ),
-                  const SizedBox(width: 12),
                   FilledButton(
                     onPressed: () => setState(() {
                       _flashIndex = (safeIdx + 1) % items.length;
@@ -299,6 +427,133 @@ class _TreasuresScreenState extends State<TreasuresScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildIntegratedView(BuildContext context, AppState appState) {
+    final q = _query.trim().toLowerCase();
+    final items = appState.integratedEssentials.where((item) {
+      final subOk =
+          _subjectFilter == null || item.subjectIds.contains(_subjectFilter);
+      if (!subOk) return false;
+      if (q.isEmpty) return true;
+      return item.title.toLowerCase().contains(q) ||
+          item.systemName.toLowerCase().contains(q) ||
+          item.clinicalCorrelation.toLowerCase().contains(q) ||
+          item.keyPoints.any((p) => p.toLowerCase().contains(q));
+    }).toList();
+
+    if (items.isEmpty) {
+      return const Center(
+        child: Text('No Integrated Essentials match your filter.'),
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: items.length + 1,
+      itemBuilder: (ctx, idx) {
+        if (idx == 0) {
+          return Card(
+            color: AppColors.primary.withValues(alpha: 0.08),
+            margin: const EdgeInsets.only(bottom: 12),
+            child: const Padding(
+              padding: EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Integrated Essentials (Version XI)',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'Multi-system bridge connecting Anatomy, Pathology, Pharmacology & Medicine for NExT / FMGE.',
+                    style: TextStyle(fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+        final item = items[idx - 1];
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      Chip(
+                        label: Text(item.systemName),
+                        backgroundColor:
+                            AppColors.primary.withValues(alpha: 0.14),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      ...item.subjectIds.map((sid) {
+                        final sub = FmgeSeedData.subjectById(sid);
+                        return Chip(
+                          label: Text(sub.shortName),
+                          backgroundColor: sub.color.withValues(alpha: 0.14),
+                          visualDensity: VisualDensity.compact,
+                        );
+                      }),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    item.title,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AppColors.emerald.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      'Clinical Correlation: ${item.clinicalCorrelation}',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  if (item.imageAssetPath != null) ...[
+                    const SizedBox(height: 10),
+                    MedicalImageCard(
+                      assetPath: item.imageAssetPath!,
+                      caption: '${item.systemName} • Integrated Visual',
+                      height: 175,
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  ...item.keyPoints.map(
+                    (pt) => Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('• ',
+                              style: TextStyle(fontWeight: FontWeight.w800)),
+                          Expanded(child: Text(pt)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -348,6 +603,14 @@ class _TreasuresScreenState extends State<TreasuresScreen> {
                 style:
                     const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
               ),
+              if (card.imageAssetPath != null) ...[
+                const SizedBox(height: 10),
+                MedicalImageCard(
+                  assetPath: card.imageAssetPath!,
+                  caption: '${subject.shortName} • Treasure Diagram',
+                  height: 170,
+                ),
+              ],
               if (card.mnemonic != null) ...[
                 const SizedBox(height: 8),
                 Container(

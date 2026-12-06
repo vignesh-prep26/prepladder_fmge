@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../data/fmge_seed_data.dart';
+import '../models/fmge_models.dart';
 import '../services/app_updater_service.dart';
+import '../services/supabase_sync_service.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/update_dialog.dart';
@@ -90,6 +93,124 @@ class BookmarksAnalyticsScreen extends StatelessWidget {
               icon: Icons.assignment_turned_in_rounded,
             ),
           ],
+        ),
+        const SizedBox(height: 16),
+        Card(
+          color: AppColors.coral.withValues(alpha: 0.07),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 10,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Version XI Error File & SPARK',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${appState.errorFileQuestions.length} wrong MCQs in Error File • ${appState.sparkDueCount} SPARK cards due',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+                FilledButton.icon(
+                  onPressed: appState.errorFileQuestions.isEmpty
+                      ? null
+                      : () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => QuizSessionScreen(
+                                appState: appState,
+                                title: 'Error File Review',
+                                questions: appState.errorFileQuestions,
+                              ),
+                            ),
+                          ),
+                  icon: const Icon(Icons.bug_report_rounded, size: 18),
+                  label: Text(
+                    appState.errorFileQuestions.isEmpty
+                        ? 'Error File Clean'
+                        : 'Review Error File (${appState.errorFileQuestions.length})',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Knowledge Graph • Phase Mastery',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                ),
+                const SizedBox(height: 10),
+                ...SubjectPhase.values.map((phase) {
+                  final pCount = appState.phaseAttemptedCount(phase);
+                  final pAcc = appState.phaseAccuracyPercent(phase);
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(phase.label,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w700)),
+                            Text(pCount == 0
+                                ? '0 Qs'
+                                : '${pAcc.toStringAsFixed(0)}% ($pCount Qs)'),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(999),
+                          child: LinearProgressIndicator(
+                            value: pCount == 0 ? 0 : pAcc / 100,
+                            minHeight: 7,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+                const Divider(height: 16),
+                const Text(
+                  'Strike Rate & Error Tag Breakdown',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: appState.errorTagCounts.entries.map((entry) {
+                    return Chip(
+                      visualDensity: VisualDensity.compact,
+                      backgroundColor: entry.value > 0
+                          ? AppColors.coral.withValues(alpha: 0.12)
+                          : null,
+                      label: Text('${entry.key.label}: ${entry.value}'),
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
+          ),
         ),
         const SizedBox(height: 20),
         Text(
@@ -356,7 +477,20 @@ class BookmarksAnalyticsScreen extends StatelessWidget {
                       : 'Not set. Tap to enter the key you were given.',
                 ),
                 trailing: const Icon(Icons.edit_rounded),
-                onTap: () => _editLibraryKey(context),
+                onTap: () => _editLibraryKey(context, prepx: false),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading:
+                    const Icon(Icons.vpn_key_rounded, color: AppColors.primary),
+                title: const Text('Prep X library key'),
+                subtitle: Text(
+                  appState.hasPrepxKey
+                      ? 'Saved on this device'
+                      : 'Not set. Needed for the Prep X videos.',
+                ),
+                trailing: const Icon(Icons.edit_rounded),
+                onTap: () => _editLibraryKey(context, prepx: true),
               ),
               const Divider(height: 1),
               ListTile(
@@ -386,6 +520,133 @@ class BookmarksAnalyticsScreen extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.cloud_sync_rounded,
+                        color: AppColors.emerald),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Supabase Cloud Sync',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w800, fontSize: 15),
+                      ),
+                    ),
+                    Chip(
+                      visualDensity: VisualDensity.compact,
+                      label: Text('${appState.cloudVideoCount} cloud videos'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Project: ${SupabaseSyncService.supabaseUrl}\nSync ID: ${appState.syncProfileId}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                if (appState.lastSyncStatus != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    appState.lastSyncStatus!,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: appState.isSyncing
+                          ? null
+                          : () async {
+                              final msg = await appState.pushToSupabase();
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(msg)),
+                              );
+                            },
+                      icon: const Icon(Icons.cloud_upload_rounded, size: 18),
+                      label: const Text('Push Sync'),
+                    ),
+                    FilledButton.tonalIcon(
+                      onPressed: appState.isSyncing
+                          ? null
+                          : () async {
+                              final msg = await appState.syncFromSupabase();
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(msg)),
+                              );
+                            },
+                      icon: const Icon(Icons.cloud_download_rounded, size: 18),
+                      label: const Text('Pull Cloud'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final health = await SupabaseSyncService().checkHealth();
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(health.message)),
+                        );
+                      },
+                      icon: const Icon(Icons.health_and_safety_rounded, size: 18),
+                      label: const Text('Test'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        showDialog<void>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text('Supabase SQL Schema Setup'),
+                            content: const SingleChildScrollView(
+                              child: SelectableText(
+                                SupabaseSyncService.setupSqlHint,
+                                style: TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.of(ctx).pop(),
+                                child: const Text('Close'),
+                              ),
+                              FilledButton(
+                                onPressed: () async {
+                                  await Clipboard.setData(
+                                    const ClipboardData(
+                                      text: SupabaseSyncService.setupSqlHint,
+                                    ),
+                                  );
+                                  if (ctx.mounted) Navigator.of(ctx).pop();
+                                },
+                                child: const Text('Copy SQL'),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.code_rounded, size: 18),
+                      label: const Text('SQL Setup'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 16),
@@ -425,12 +686,13 @@ class BookmarksAnalyticsScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _editLibraryKey(BuildContext context) async {
+  Future<void> _editLibraryKey(BuildContext context,
+      {required bool prepx}) async {
     final controller = TextEditingController();
     final saved = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Library key'),
+        title: Text(prepx ? 'Prep X library key' : 'Library key'),
         content: TextField(
           controller: controller,
           obscureText: true,
@@ -451,7 +713,11 @@ class BookmarksAnalyticsScreen extends StatelessWidget {
       ),
     );
     if (saved != null && saved.trim().isNotEmpty) {
-      await appState.setLibraryKey(saved);
+      if (prepx) {
+        await appState.setPrepxKey(saved);
+      } else {
+        await appState.setLibraryKey(saved);
+      }
     }
   }
 
