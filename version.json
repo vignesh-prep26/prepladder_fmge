@@ -1,7 +1,7 @@
 {
-  "version": "1.0.2",
-  "buildNumber": 3,
-  "apkUrl": "https://github.com/vignesh-prep26/prepladder_fmge/releases/download/v1.0.2/app-release.apk",
-  "releaseNotes": "New look and settings, live classes, streaks, image bank, Prep X videos. After updating, enter your Prep X library key in Me > Settings.",
+  "version": "1.0.3",
+  "buildNumber": 4,
+  "apkUrl": "https://github.com/vignesh-prep26/prepladder_fmge/releases/download/v1.0.3/app-release.apk",
+  "releaseNotes": "Videos now play without entering any key. The key boxes in Settings are removed.",
   "forceUpdate": false
 }
