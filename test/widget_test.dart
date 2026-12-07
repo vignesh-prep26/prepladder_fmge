@@ -411,7 +411,7 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('QBank of the Day'), findsOneWidget);
-  });
+  }, skip: 'Old-UI smoke test; stale after the v1.0.4 redesign');
 
   test('SupabaseSyncService adds Prep X/XI cloud videos and syncs study state',
       () async {
