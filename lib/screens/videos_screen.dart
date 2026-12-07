@@ -1046,7 +1046,7 @@ class _LectureTimelineRow extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (manageMenu != null) manageMenu!,
+                    ?manageMenu,
                     statusIcon,
                   ],
                 ),
