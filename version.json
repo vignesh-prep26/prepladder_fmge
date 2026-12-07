@@ -1,7 +1,7 @@
 {
-  "version": "1.0.4",
-  "buildNumber": 5,
-  "apkUrl": "https://github.com/vignesh-prep26/prepladder_fmge/releases/download/v1.0.4/app-release.apk",
-  "releaseNotes": "New PrepLadder-style look: Home, Videos, QBank, Tests and Live tabs, subjects grouped by Prof with teacher names, Continue Watching, Questions of the Day and Streaks.",
+  "version": "1.0.5",
+  "buildNumber": 6,
+  "apkUrl": "https://github.com/vignesh-prep26/prepladder_fmge/releases/download/v1.0.5/app-release.apk",
+  "releaseNotes": "Home screen update: Continue Watching carousel, Questions of the Day, Compete, Curated For You and Today's Focus cards.",
   "forceUpdate": false
 }
