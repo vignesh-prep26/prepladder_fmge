@@ -35,6 +35,15 @@ class _HomeScreenState extends State<HomeScreen> {
   int _dailyQuestionIndex = 0;
   int? _dailySelectedOption;
   bool _showDailyExplanation = false;
+  int _continueWatchIndex = 0;
+  final PageController _continueWatchController =
+      PageController(viewportFraction: 0.92);
+
+  @override
+  void dispose() {
+    _continueWatchController.dispose();
+    super.dispose();
+  }
 
   void _openTreasuresPage(BuildContext context, AppState appState) {
     Navigator.of(context).push(
@@ -361,7 +370,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final appState = widget.appState;
     final theme = Theme.of(context);
     final isWide = MediaQuery.of(context).size.width >= 900;
-    final continueVideo = appState.continueWatchingLecture;
+    final inProgressVideos = appState.activePlayableLectures.where((v) {
+      return appState.progressSecondsForVideo(v.id) > 0 &&
+          !appState.isVideoCompleted(v.id);
+    }).toList();
     final editionQs = appState.activeEditionQuestions;
     final dailyPool = (editionQs.isNotEmpty ? editionQs : appState.allQuestions)
         .take(5)
@@ -398,6 +410,18 @@ class _HomeScreenState extends State<HomeScreen> {
         _buildEditionShowcaseCard(context, appState, isWide),
         const SizedBox(height: 18),
         _buildMostWatchedSection(context, appState),
+        if (inProgressVideos.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          _buildContinueWatchingCarousel(context, appState, inProgressVideos),
+        ],
+        const SizedBox(height: 18),
+        _buildDailyQuestionCard(
+          context,
+          appState,
+          dailyQ,
+          safeDailyIdx,
+          dailyPool.length,
+        ),
         const SizedBox(height: 18),
         _buildCuratedAndFocusSection(context, appState),
         const SizedBox(height: 18),
@@ -405,49 +429,7 @@ class _HomeScreenState extends State<HomeScreen> {
           _buildImportPromptCard(context, appState),
           const SizedBox(height: 18),
         ],
-        if (isWide)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: 5,
-                child: Column(
-                  children: [
-                    if (continueVideo != null)
-                      _buildContinueWatchingCard(context, appState, continueVideo),
-                    const SizedBox(height: 16),
-                    _buildQuickActionsCard(context),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 18),
-              Expanded(
-                flex: 6,
-                child: _buildDailyQuestionCard(
-                  context,
-                  appState,
-                  dailyQ,
-                  safeDailyIdx,
-                  dailyPool.length,
-                ),
-              ),
-            ],
-          )
-        else ...[
-          if (continueVideo != null) ...[
-            _buildContinueWatchingCard(context, appState, continueVideo),
-            const SizedBox(height: 16),
-          ],
-          _buildQuickActionsCard(context),
-          const SizedBox(height: 16),
-          _buildDailyQuestionCard(
-            context,
-            appState,
-            dailyQ,
-            safeDailyIdx,
-            dailyPool.length,
-          ),
-        ],
+        _buildQuickActionsCard(context),
         const SizedBox(height: 22),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -910,98 +892,193 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildContinueWatchingCard(
+  /// CONTINUE WATCHING carousel: in-progress videos as dark gradient
+  /// cards (subject label, title, faculty) with a thin red progress bar
+  /// along the bottom edge showing the real watched fraction, an
+  /// outlined "Continue Watching >" button for the active card and
+  /// dot indicators (active dot = dark pill).
+  Widget _buildContinueWatchingCarousel(
     BuildContext context,
     AppState appState,
-    VideoLecture lecture,
+    List<VideoLecture> videos,
   ) {
-    final subject = FmgeSeedData.subjectById(lecture.subjectId);
-    final savedSec = appState.progressSecondsForVideo(lecture.id);
-    final completed = appState.isVideoCompleted(lecture.id);
+    final safeIdx = _continueWatchIndex % videos.length;
+    final active = videos[safeIdx];
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.play_circle_fill_rounded,
-                    color: subject.color, size: 22),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Continue Learning',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Chip(
-                  label: Text(subject.shortName),
-                  visualDensity: VisualDensity.compact,
-                ),
-              ],
+    void openVideo(VideoLecture video) => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => VideoPlayerScreen(
+              appState: appState,
+              lecture: video,
             ),
-            const SizedBox(height: 10),
-            Text(
-              lecture.title,
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${lecture.chapter} • ${lecture.faculty} • ${lecture.durationMinutes} min',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  if (completed)
-                    const Chip(
-                      avatar: Icon(Icons.check_circle,
-                          size: 16, color: AppColors.emerald),
-                      label: Text('Completed'),
-                    )
-                  else if (savedSec > 0)
-                    Chip(
-                      label: Text(
-                          'Resume at ${(savedSec ~/ 60).toString().padLeft(2, '0')}:${(savedSec % 60).toString().padLeft(2, '0')}'),
-                    )
-                  else
-                    Chip(
-                      label: Text(lecture.hasPlayableSource
-                          ? 'Local Video Ready'
-                          : 'Syllabus Topic'),
-                    ),
-                  FilledButton.icon(
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => VideoPlayerScreen(
-                            appState: appState,
-                            lecture: lecture,
+          ),
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'CONTINUE WATCHING',
+          style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.6,
+              ),
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 148,
+          child: PageView.builder(
+            controller: _continueWatchController,
+            itemCount: videos.length,
+            onPageChanged: (i) => setState(() => _continueWatchIndex = i),
+            itemBuilder: (ctx, i) {
+              final video = videos[i];
+              final subject = FmgeSeedData.subjectById(video.subjectId);
+              final totalSec = video.durationMinutes * 60;
+              final watchedSec = appState.progressSecondsForVideo(video.id);
+              final fraction = totalSec <= 0
+                  ? 0.0
+                  : (watchedSec / totalSec).clamp(0.0, 1.0).toDouble();
+              final minutesLeft = video.durationMinutes - (watchedSec ~/ 60);
+              return Padding(
+                padding: const EdgeInsets.only(right: 10),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () => openVideo(video),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Stack(
+                      children: [
+                        Container(
+                          width: double.infinity,
+                          height: double.infinity,
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                const Color(0xFF0B2E4F),
+                                subject.color.withValues(alpha: 0.85),
+                              ],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                subject.name.toUpperCase(),
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.6,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Padding(
+                                padding: const EdgeInsets.only(right: 56),
+                                child: Text(
+                                  video.title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                video.faculty,
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              const Spacer(),
+                              Text(
+                                minutesLeft > 0
+                                    ? '$minutesLeft min left'
+                                    : 'Almost done',
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      );
-                    },
-                    icon: const Icon(Icons.play_arrow_rounded),
-                    label: const Text('Open Player'),
+                        const Positioned(
+                          right: 16,
+                          top: 0,
+                          bottom: 0,
+                          child: Center(
+                            child: CircleAvatar(
+                              radius: 22,
+                              backgroundColor: Colors.white24,
+                              child: Icon(Icons.play_arrow_rounded,
+                                  color: Colors.white, size: 26),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: Container(
+                            height: 4,
+                            color: Colors.white24,
+                            child: FractionallySizedBox(
+                              alignment: Alignment.centerLeft,
+                              widthFactor: fraction,
+                              child: Container(color: AppColors.coral),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ],
-              ),
-            ),
-          ],
+                ),
+              );
+            },
+          ),
         ),
-      ),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton(
+            onPressed: () => openVideo(active),
+            child: const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text('Continue Watching'),
+                SizedBox(width: 6),
+                Icon(Icons.chevron_right_rounded, size: 18),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: List.generate(videos.length, (i) {
+            final isActive = i == safeIdx;
+            return AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              width: isActive ? 18 : 7,
+              height: 7,
+              decoration: BoxDecoration(
+                color: isActive ? AppColors.lightText : AppColors.lightBorder,
+                borderRadius: BorderRadius.circular(999),
+              ),
+            );
+          }),
+        ),
+      ],
     );
   }
 
@@ -1311,6 +1388,12 @@ class _HomeScreenState extends State<HomeScreen> {
   ) {
     final recallPool =
         appState.allQuestions.where((q) => q.isPyq).take(10).toList();
+    final editionTests = appState.activeEditionTests;
+    final grandTests =
+        editionTests.where((t) => t.category == TestCategory.grand).toList();
+    final MockTest? focusTest = grandTests.isNotEmpty
+        ? grandTests.first
+        : (editionTests.isNotEmpty ? editionTests.first : null);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1325,11 +1408,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   width: 46,
                   height: 46,
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.14),
+                    color: AppColors.primary,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(Icons.bolt_rounded,
-                      color: AppColors.primary, size: 26),
+                  child: const Icon(Icons.groups_rounded,
+                      color: Colors.white, size: 26),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -1349,18 +1432,26 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
+                                horizontal: 7, vertical: 3),
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(5),
+                              borderRadius: BorderRadius.circular(999),
                               border: Border.all(color: AppColors.coral),
                             ),
-                            child: const Text(
-                              '• LIVE',
-                              style: TextStyle(
-                                color: AppColors.coral,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                              ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.circle,
+                                    size: 7, color: AppColors.coral),
+                                SizedBox(width: 4),
+                                Text(
+                                  'LIVE',
+                                  style: TextStyle(
+                                    color: AppColors.coral,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
@@ -1391,8 +1482,19 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
-        const SizedBox(height: 14),
-        // CURATED FOR YOU bright banner (zip1 #2)
+        const SizedBox(height: 18),
+        // CURATED FOR YOU bright banner
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            'CURATED FOR YOU',
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.6,
+                ),
+          ),
+        ),
+        const SizedBox(height: 10),
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(18),
@@ -1404,110 +1506,157 @@ class _HomeScreenState extends State<HomeScreen> {
               end: Alignment.bottomRight,
             ),
           ),
-          child: Column(
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Free Videos & Qbank',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
+              // Play-monitor graphic built from Material shapes/icons.
+              SizedBox(
+                width: 76,
+                height: 64,
+                child: Stack(
+                  children: [
+                    Container(
+                      width: 62,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: Colors.white, width: 2),
+                        color: Colors.white.withValues(alpha: 0.15),
+                      ),
+                      child: const Icon(Icons.play_arrow_rounded,
+                          color: Colors.white, size: 26),
+                    ),
+                    Positioned(
+                      right: 0,
+                      bottom: 0,
+                      child: Container(
+                        width: 28,
+                        height: 28,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppColors.amber,
+                        ),
+                        child: const Icon(Icons.question_mark_rounded,
+                            color: Colors.white, size: 17),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 4),
-              const Text(
-                'Watch expert videos & practice with QBank for free',
-                style: TextStyle(color: Colors.white70, fontSize: 13),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 10,
-                runSpacing: 8,
-                children: [
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: AppColors.primary,
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Free Videos & Qbank',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
-                    onPressed: () => widget.onNavigateTab(1),
-                    child: const Text('Free Videos'),
-                  ),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: AppColors.primary,
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Watch expert videos & practice with QBank for free',
+                      style: TextStyle(color: Colors.white70, fontSize: 13),
                     ),
-                    onPressed: () => widget.onNavigateTab(2),
-                    child: const Text('Free QBank'),
-                  ),
-                ],
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 8,
+                      children: [
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: AppColors.primary,
+                          ),
+                          onPressed: () => widget.onNavigateTab(1),
+                          child: const Text('Free Videos'),
+                        ),
+                        OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Colors.white),
+                          ),
+                          onPressed: () => widget.onNavigateTab(2),
+                          child: const Text('Free QBank'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 14),
-        // TODAY'S FOCUS Grand Test 07 card (zip1 #2)
-        Card(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: () => widget.onNavigateTab(3),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: AppColors.emerald.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(Icons.emoji_events_rounded,
-                        color: AppColors.emerald),
+        // TODAY'S FOCUS — next Grand Test from the real tests data.
+        // No LIVE pill: the tests data has no live/scheduled flag.
+        if (focusTest != null) ...[
+          const SizedBox(height: 18),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              "TODAY'S FOCUS",
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.6,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: AppColors.coral.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: const Text(
-                            "TODAY'S FOCUS • LIVE",
-                            style: TextStyle(
-                              color: AppColors.coral,
-                              fontSize: 10,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Card(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => widget.onNavigateTab(3),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: AppColors.emerald.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(Icons.emoji_events_rounded,
+                          color: AppColors.emerald),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            focusTest!.title,
+                            style: const TextStyle(
                               fontWeight: FontWeight.w800,
+                              fontSize: 15,
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'FMGE Grand test 07',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 15,
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              const Icon(Icons.play_circle_outline_rounded,
+                                  size: 16, color: AppColors.primary),
+                              const SizedBox(width: 5),
+                              Text(
+                                '${focusTest!.questionIds.length} Ques • ${focusTest!.durationMinutes} Mins',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
                           ),
-                        ),
-                        Text(
-                          '300 Ques • 300 Mins • 260 attempting',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  const Icon(Icons.chevron_right_rounded),
-                ],
+                    const Icon(Icons.chevron_right_rounded),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
+        ],
       ],
     );
   }
@@ -1520,6 +1669,17 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.percent_rounded,
+                      color: AppColors.primary, size: 24),
+                ),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1527,6 +1687,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       const Text(
                         'REFER & EARN',
                         style: TextStyle(
+                          color: AppColors.primary,
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 0.5,
@@ -1534,7 +1695,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const SizedBox(height: 4),
                       const Text(
-                        'Unlock milestone rewards',
+                        'Unlock milestone rewards.',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
@@ -1542,7 +1703,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Share your study streak & refer peers for Flat 9% rewards.',
+                        'Share your study streak and invite peers to prepare with you.',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
@@ -1612,21 +1773,33 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Row(
               children: [
-                const Icon(Icons.lightbulb_rounded, color: AppColors.amber),
-                const SizedBox(width: 8),
-                Expanded(
+                const Expanded(
                   child: Text(
-                    'QBank of the Day',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                    overflow: TextOverflow.ellipsis,
+                    'QUESTIONS OF THE DAY',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.0,
+                      color: AppColors.lightMuted,
+                    ),
                   ),
                 ),
-                Chip(
-                  label: Text(subject.phase.label.toUpperCase()),
-                  backgroundColor: AppColors.primary.withValues(alpha: 0.12),
-                  visualDensity: VisualDensity.compact,
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    subject.phase.label.toUpperCase(),
+                    style: const TextStyle(
+                      color: AppColors.primaryDark,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -1656,14 +1829,8 @@ class _HomeScreenState extends State<HomeScreen> {
             ...List.generate(q.options.length, (idx) {
               final isSelected = _dailySelectedOption == idx;
               final isCorrect = idx == q.correctIndex;
-              Color? tileColor;
-              if (answered) {
-                if (isCorrect) {
-                  tileColor = AppColors.emerald.withValues(alpha: 0.15);
-                } else if (isSelected) {
-                  tileColor = AppColors.coral.withValues(alpha: 0.15);
-                }
-              }
+              final showCorrect = answered && isCorrect;
+              final showWrong = answered && isSelected && !isCorrect;
               return Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: InkWell(
@@ -1679,34 +1846,87 @@ class _HomeScreenState extends State<HomeScreen> {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 12, vertical: 10),
                     decoration: BoxDecoration(
-                      color: tileColor,
+                      color: showCorrect
+                          ? AppColors.emerald.withValues(alpha: 0.12)
+                          : showWrong
+                              ? AppColors.coral.withValues(alpha: 0.12)
+                              : null,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: answered && isCorrect
+                        color: showCorrect
                             ? AppColors.emerald
-                            : answered && isSelected
+                            : showWrong
                                 ? AppColors.coral
                                 : Theme.of(context).dividerColor,
                       ),
                     ),
-                    child: Text(
-                      answered && isCorrect
-                          ? '${String.fromCharCode(65 + idx)}. ${q.options[idx]} [${q.peerCorrectPercent}%]'
-                          : '${String.fromCharCode(65 + idx)}. ${q.options[idx]}',
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 28,
+                          height: 28,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: showCorrect
+                                ? AppColors.emerald
+                                : showWrong
+                                    ? AppColors.coral
+                                    : null,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: showCorrect
+                                  ? AppColors.emerald
+                                  : showWrong
+                                      ? AppColors.coral
+                                      : Theme.of(context).dividerColor,
+                            ),
+                          ),
+                          child: Text(
+                            String.fromCharCode(65 + idx),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                              color: showCorrect || showWrong
+                                  ? Colors.white
+                                  : null,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text(q.options[idx])),
+                      ],
                     ),
                   ),
                 ),
               );
             }),
             if (answered)
-              Center(
-                child: TextButton(
-                  onPressed: () => setState(
-                      () => _showDailyExplanation = !_showDailyExplanation),
-                  child: Text(
-                    _showDailyExplanation
-                        ? 'HIDE EXPLANATION'
-                        : 'VIEW EXPLANATION >',
+              InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => setState(
+                    () => _showDailyExplanation = !_showDailyExplanation),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        _showDailyExplanation
+                            ? 'HIDE EXPLANATION'
+                            : 'VIEW EXPLANATION',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                      Icon(
+                        _showDailyExplanation
+                            ? Icons.expand_less_rounded
+                            : Icons.chevron_right_rounded,
+                        size: 18,
+                      ),
+                    ],
                   ),
                 ),
               ),
