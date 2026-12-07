@@ -5,6 +5,7 @@ import '../models/fmge_models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/edition_selector_bar.dart';
+import '../widgets/prep_ui.dart';
 import '../widgets/video_import_dialog.dart';
 import 'bookmarks_analytics_screen.dart';
 import 'image_bank_prepai_screen.dart';
@@ -58,16 +59,17 @@ class _VideosScreenState extends State<VideosScreen> {
         EditionSelectorBar(appState: appState),
         const SizedBox(height: 12),
 
-        // Search + Add Videos bar
+        // Search bar (PrepLadder style) + Add Videos button
         Row(
           children: [
             Expanded(
-              child: TextField(
-                decoration: InputDecoration(
-                  hintText: 'Search ${activeEdition.title} Videos...',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                ),
+              child: PrepSearchBar(
                 onChanged: (v) => setState(() => _query = v),
+                onInfoTap: () => showVideoImportDialog(
+                  context,
+                  appState,
+                  preselectedEdition: activeEdition,
+                ),
               ),
             ),
             const SizedBox(width: 10),
@@ -178,7 +180,7 @@ class _VideosScreenState extends State<VideosScreen> {
 
         // Learning Modules grouped by Prof (#42-#46)
         Text(
-          'Learning Modules (${activeEdition.title})',
+          'Learning Modules',
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w800,
               ),
@@ -235,30 +237,56 @@ class _VideosScreenState extends State<VideosScreen> {
                   final completed = lectures
                       .where((v) => appState.isVideoCompleted(v.id))
                       .length;
-                  final playable =
-                      lectures.where((l) => l.hasPlayableSource).length;
 
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Card(
                       child: ListTile(
                         contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 6),
-                        leading: CircleAvatar(
-                          radius: 22,
-                          backgroundColor:
-                              subject.color.withValues(alpha: 0.14),
-                          child: Icon(subject.icon, color: subject.color),
+                            horizontal: 14, vertical: 8),
+                        leading: Container(
+                          width: 46,
+                          height: 46,
+                          decoration: BoxDecoration(
+                            color: subject.color.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child:
+                              Icon(subject.icon, color: subject.color, size: 24),
                         ),
                         title: Text(
                           subject.name,
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
-                        subtitle: Text(
-                          '${subject.faculty} • $playable ${activeEdition.shortLabel} videos ($completed/${lectures.length} done)',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                        subtitle: lectures.isEmpty
+                            ? Text(
+                                subject.faculty,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              )
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const SizedBox(height: 6),
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(999),
+                                    child: LinearProgressIndicator(
+                                      value: completed / lectures.length,
+                                      minHeight: 4,
+                                      backgroundColor: Theme.of(context)
+                                          .dividerColor
+                                          .withValues(alpha: 0.5),
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                          subject.color),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '$completed/${lectures.length} completed',
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ],
+                              ),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
@@ -292,6 +320,21 @@ class _VideosScreenState extends State<VideosScreen> {
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 10),
+        _RevisionResourceTile(
+          icon: Icons.map_rounded,
+          color: AppColors.violet,
+          title: 'Blueprint',
+          subtitle: '2500+ key repeated topics from all modules',
+          isNew: true,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => Scaffold(
+                appBar: AppBar(title: const Text('Blueprint • Treasures')),
+                body: TreasuresScreen(appState: appState),
+              ),
+            ),
+          ),
+        ),
         _RevisionResourceTile(
           icon: Icons.biotech_rounded,
           color: AppColors.primary,
@@ -410,8 +453,13 @@ class _RevisionResourceTile extends StatelessWidget {
         child: ListTile(
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          leading: CircleAvatar(
-            backgroundColor: color.withValues(alpha: 0.14),
+          leading: Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: const Color(0xFFE3F0FB),
+              borderRadius: BorderRadius.circular(11),
+            ),
             child: Icon(icon, color: color),
           ),
           title: Row(
@@ -427,7 +475,7 @@ class _RevisionResourceTile extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
-                    color: AppColors.amber,
+                    color: const Color(0xFFF97316),
                     borderRadius: BorderRadius.circular(5),
                   ),
                   child: const Text(
@@ -468,6 +516,9 @@ class SubjectLecturesScreen extends StatefulWidget {
 
 class _SubjectLecturesScreenState extends State<SubjectLecturesScreen> {
   String _statusFilter = 'All';
+  String _lectureQuery = '';
+  bool _showSearch = false;
+  String _sortMode = 'order'; // order | title | duration
 
   static const _filterTabs = [
     'All',
@@ -480,44 +531,43 @@ class _SubjectLecturesScreenState extends State<SubjectLecturesScreen> {
 
   void _showFacultyBioModal(BuildContext context) {
     final s = widget.subject;
-    showDialog<void>(
+    showModalBottomSheet<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircleAvatar(
-              radius: 34,
-              backgroundColor: s.color.withValues(alpha: 0.15),
-              child: Icon(s.icon, color: s.color, size: 34),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              s.faculty,
-              style: const TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 18,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              FacultyAvatar(faculty: s.faculty, color: s.color, radius: 34),
+              const SizedBox(height: 12),
+              Text(
+                s.faculty,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 18,
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              s.facultyBio.isNotEmpty
-                  ? s.facultyBio
-                  : 'Senior PrepLadder FMGE faculty for ${s.name}.',
-              textAlign: TextAlign.center,
-              style: Theme.of(ctx).textTheme.bodyMedium,
-            ),
-          ],
-        ),
-        actions: [
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Got it'),
-            ),
+              const SizedBox(height: 8),
+              Text(
+                s.facultyBio.isNotEmpty
+                    ? s.facultyBio
+                    : 'Senior PrepLadder FMGE faculty for ${s.name}.',
+                textAlign: TextAlign.center,
+                style: Theme.of(ctx).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('Got it'),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -535,13 +585,12 @@ class _SubjectLecturesScreenState extends State<SubjectLecturesScreen> {
           subject.id,
           edition: activeEdition,
         );
-        final playableInEdition =
-            allSubjectLectures.where((v) => v.hasPlayableSource).length;
 
+        final query = _lectureQuery.trim().toLowerCase();
         final filtered = allSubjectLectures.where((lec) {
           final completed = appState.isVideoCompleted(lec.id);
           final sec = appState.progressSecondsForVideo(lec.id);
-          return switch (_statusFilter) {
+          final matchesStatus = switch (_statusFilter) {
             'Free' => lec.tags.contains('Free') || lec.hasPlayableSource,
             'Completed' => completed,
             'Not Started' => !completed && sec == 0,
@@ -549,95 +598,142 @@ class _SubjectLecturesScreenState extends State<SubjectLecturesScreen> {
             'Downloaded' => lec.hasPlayableSource,
             _ => true,
           };
+          if (!matchesStatus) return false;
+          if (query.isNotEmpty &&
+              !lec.title.toLowerCase().contains(query)) {
+            return false;
+          }
+          return true;
         }).toList();
 
-        // Group lectures by chapter preserving insertion order (#13-#41)
+        if (_sortMode == 'title') {
+          filtered.sort((a, b) => a.title.compareTo(b.title));
+        } else if (_sortMode == 'duration') {
+          filtered
+              .sort((a, b) => a.durationMinutes.compareTo(b.durationMinutes));
+        }
+
+        // Continuous numbering across all topic sections (PrepLadder style):
+        // numbers never restart when a new chapter/section begins.
+        final numberOf = <String, int>{
+          for (var i = 0; i < filtered.length; i++) filtered[i].id: i + 1,
+        };
+
+        // Group lectures by chapter preserving list order.
         final grouped = <String, List<VideoLecture>>{};
         for (final lec in filtered) {
           grouped.putIfAbsent(lec.chapter, () => []).add(lec);
         }
 
+        void openImport() => showVideoImportDialog(
+              context,
+              appState,
+              preselectedSubjectId: subject.id,
+              preselectedEdition: activeEdition,
+            );
+
         return Scaffold(
           appBar: AppBar(
-            title: Text('${subject.name} • ${activeEdition.shortLabel}'),
+            title: Text(subject.name),
             actions: [
               IconButton(
+                tooltip: 'Search in ${subject.name}',
+                onPressed: () => setState(() => _showSearch = !_showSearch),
+                icon: const Icon(Icons.search_rounded),
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'Sort lectures',
+                icon: const Icon(Icons.sort_rounded),
+                initialValue: _sortMode,
+                onSelected: (v) => setState(() => _sortMode = v),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(
+                    value: 'order',
+                    child: Text('Curriculum order'),
+                  ),
+                  PopupMenuItem(value: 'title', child: Text('Title A–Z')),
+                  PopupMenuItem(value: 'duration', child: Text('Duration')),
+                ],
+              ),
+              IconButton(
                 tooltip: 'Add ${activeEdition.title} Videos',
-                onPressed: () => showVideoImportDialog(
-                  context,
-                  appState,
-                  preselectedSubjectId: subject.id,
-                  preselectedEdition: activeEdition,
-                ),
+                onPressed: openImport,
                 icon: const Icon(Icons.add_circle_outline_rounded),
               ),
             ],
           ),
           body: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
               EditionSelectorBar(appState: appState, compact: true),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
 
-              // Subject + Faculty Card (#18 / #22)
-              Card(
+              // "<N> Videos" + "Usually completed in X Days" (PrepLadder style)
+              Text(
+                '${allSubjectLectures.length} Videos',
+                style: TextStyle(
+                  color: Theme.of(context).textTheme.bodySmall?.color,
+                  fontSize: 13,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Icon(
+                    Icons.calendar_month_outlined,
+                    size: 17,
+                    color: Theme.of(context).textTheme.bodySmall?.color,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Usually completed in ${subject.studyDays} Days',
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+
+              // Faculty intro row -> bottom sheet
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => _showFacultyBioModal(context),
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
                     children: [
-                      Text(
-                        '${activeEdition.title} • $playableInEdition playable / ${allSubjectLectures.length} topics • Usually ${subject.studyDays} Days',
-                        style: Theme.of(context).textTheme.bodySmall,
+                      FacultyAvatar(
+                        faculty: subject.faculty,
+                        color: subject.color,
+                        radius: 25,
                       ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 26,
-                            backgroundColor:
-                                subject.color.withValues(alpha: 0.14),
-                            child: Icon(subject.icon,
-                                color: subject.color, size: 28),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  "Hi, I'm ${subject.faculty}",
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 15,
-                                  ),
-                                ),
-                                InkWell(
-                                  onTap: () => _showFacultyBioModal(context),
-                                  child: const Text(
-                                    'KNOW MORE ABOUT ME >',
-                                    style: TextStyle(
-                                      color: AppColors.primary,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              "Hi, I'm ${subject.faculty}",
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15,
+                              ),
                             ),
-                          ),
-                          FilledButton.icon(
-                            onPressed: () => showVideoImportDialog(
-                              context,
-                              appState,
-                              preselectedSubjectId: subject.id,
-                              preselectedEdition: activeEdition,
+                            const SizedBox(height: 2),
+                            const Text(
+                              'KNOW MORE ABOUT ME >',
+                              style: TextStyle(
+                                color: AppColors.primary,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
-                            icon: const Icon(Icons.upload_file_rounded,
-                                size: 18),
-                            label: Text('Add ${activeEdition.shortLabel}'),
-                          ),
-                        ],
+                          ],
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: openImport,
+                        icon: const Icon(Icons.upload_file_rounded, size: 17),
+                        label: Text('Add ${activeEdition.shortLabel}'),
                       ),
                     ],
                   ),
@@ -645,24 +741,31 @@ class _SubjectLecturesScreenState extends State<SubjectLecturesScreen> {
               ),
               const SizedBox(height: 12),
 
-              // Horizontal status filter tabs (#13-#41)
+              if (_showSearch) ...[
+                PrepSearchBar(
+                  hintText: 'Search in ${subject.name}...',
+                  onChanged: (v) => setState(() => _lectureQuery = v),
+                ),
+                const SizedBox(height: 12),
+              ],
+
+              // Status filter pills
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: _filterTabs.map((tab) {
                     return Padding(
                       padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(tab),
+                      child: PrepFilterPill(
+                        label: tab,
                         selected: _statusFilter == tab,
-                        onSelected: (_) =>
-                            setState(() => _statusFilter = tab),
+                        onTap: () => setState(() => _statusFilter = tab),
                       ),
                     );
                   }).toList(),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
 
               if (filtered.isEmpty)
                 Card(
@@ -695,12 +798,7 @@ class _SubjectLecturesScreenState extends State<SubjectLecturesScreen> {
                         ),
                         const SizedBox(height: 12),
                         FilledButton.icon(
-                          onPressed: () => showVideoImportDialog(
-                            context,
-                            appState,
-                            preselectedSubjectId: subject.id,
-                            preselectedEdition: activeEdition,
-                          ),
+                          onPressed: openImport,
                           icon: const Icon(Icons.upload_file_rounded),
                           label: Text(
                             'Upload ${activeEdition.shortLabel} Videos',
@@ -712,133 +810,81 @@ class _SubjectLecturesScreenState extends State<SubjectLecturesScreen> {
                 )
               else
                 ...grouped.entries.map((entry) {
+                  final chapterKey = entry.key.trim().toLowerCase();
+                  final hideHeader = chapterKey == subject.id.toLowerCase() ||
+                      chapterKey == subject.name.toLowerCase();
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.only(top: 6, bottom: 8),
-                        child: Text(
-                          entry.key,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 13.5,
+                      if (!hideHeader)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12, bottom: 4),
+                          child: Text(
+                            entry.key,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13.5,
+                              color: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.color,
+                            ),
                           ),
                         ),
-                      ),
-                      ...entry.value.asMap().entries.map((indexed) {
-                        final idx = indexed.key;
-                        final lecture = indexed.value;
+                      ...entry.value.map((lecture) {
                         final completed = appState.isVideoCompleted(lecture.id);
                         final savedSec =
                             appState.progressSecondsForVideo(lecture.id);
-                        final numLabel = lecture.orderIndex > 0
-                            ? '${lecture.orderIndex}'
-                            : '${idx + 1}';
-
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Card(
-                            child: ListTile(
-                              leading: SizedBox(
-                                width: 32,
-                                child: Center(
-                                  child: Text(
-                                    numLabel,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              title: Text(
-                                lecture.title,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14,
-                                ),
-                              ),
-                              subtitle: Wrap(
-                                spacing: 8,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  const Icon(Icons.star_rounded,
-                                      size: 14, color: AppColors.amber),
-                                  Text('5.0 • ${lecture.durationMinutes} min'),
-                                  if (lecture.hasPlayableSource)
-                                    const Text(
-                                      'Ready',
-                                      style: TextStyle(
-                                        color: AppColors.emerald,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  if (savedSec > 0)
-                                    Text(
-                                      'At ${(savedSec ~/ 60).toString().padLeft(2, '0')}:${(savedSec % 60).toString().padLeft(2, '0')}',
-                                      style: const TextStyle(
-                                        color: AppColors.primary,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                              trailing: lecture.sourceType ==
-                                      VideoSourceType.localFile
-                                  ? PopupMenuButton<String>(
-                                      onSelected: (action) async {
-                                        if (action == 'remove') {
-                                          await appState
-                                              .removeImportedVideo(lecture.id);
-                                        } else if (action.startsWith('move:')) {
-                                          await appState.reassignVideoSubject(
-                                            lecture.id,
-                                            action.substring(5),
-                                          );
-                                        }
-                                      },
-                                      itemBuilder: (_) => [
-                                        ...FmgeSeedData.subjects.map(
-                                          (s) => PopupMenuItem<String>(
-                                            value: 'move:${s.id}',
-                                            child: Text(
-                                                'Move to ${s.shortName}'),
-                                          ),
-                                        ),
-                                        const PopupMenuDivider(),
-                                        const PopupMenuItem<String>(
-                                          value: 'remove',
-                                          child: Text('Remove from Library'),
-                                        ),
-                                      ],
-                                    )
-                                  : CircleAvatar(
-                                      radius: 17,
-                                      backgroundColor: completed
-                                          ? AppColors.emerald
-                                              .withValues(alpha: 0.14)
-                                          : AppColors.primary
-                                              .withValues(alpha: 0.12),
-                                      child: Icon(
-                                        completed
-                                            ? Icons.check_rounded
-                                            : Icons.play_arrow_rounded,
-                                        size: 19,
-                                        color: completed
-                                            ? AppColors.emerald
-                                            : AppColors.primary,
-                                      ),
-                                    ),
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => VideoPlayerScreen(
-                                    appState: appState,
-                                    lecture: lecture,
-                                  ),
-                                ),
+                        final isActive = !completed &&
+                            appState.lastWatchedVideoId == lecture.id &&
+                            savedSec > 0;
+                        return _LectureTimelineRow(
+                          number: numberOf[lecture.id] ?? 0,
+                          lecture: lecture,
+                          completed: completed,
+                          savedSeconds: savedSec,
+                          isActive: isActive,
+                          isLast: numberOf[lecture.id] == filtered.length,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => VideoPlayerScreen(
+                                appState: appState,
+                                lecture: lecture,
                               ),
                             ),
                           ),
+                          manageMenu: lecture.sourceType ==
+                                  VideoSourceType.localFile
+                              ? PopupMenuButton<String>(
+                                  tooltip: 'Manage video',
+                                  icon: const Icon(Icons.more_vert_rounded,
+                                      size: 20),
+                                  onSelected: (action) async {
+                                    if (action == 'remove') {
+                                      await appState
+                                          .removeImportedVideo(lecture.id);
+                                    } else if (action.startsWith('move:')) {
+                                      await appState.reassignVideoSubject(
+                                        lecture.id,
+                                        action.substring(5),
+                                      );
+                                    }
+                                  },
+                                  itemBuilder: (_) => [
+                                    ...FmgeSeedData.subjects.map(
+                                      (s) => PopupMenuItem<String>(
+                                        value: 'move:${s.id}',
+                                        child: Text('Move to ${s.shortName}'),
+                                      ),
+                                    ),
+                                    const PopupMenuDivider(),
+                                    const PopupMenuItem<String>(
+                                      value: 'remove',
+                                      child: Text('Remove from Library'),
+                                    ),
+                                  ],
+                                )
+                              : null,
                         );
                       }),
                     ],
@@ -848,6 +894,167 @@ class _SubjectLecturesScreenState extends State<SubjectLecturesScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+/// One lecture row in the PrepLadder subject-page style: a numbered circle
+/// on a vertical timeline line, title + "5.0 • duration" meta, and a status
+/// icon on the right (check = completed, blue pause = currently playing,
+/// chevron = available, blue lock = no playable source yet).
+class _LectureTimelineRow extends StatelessWidget {
+  const _LectureTimelineRow({
+    required this.number,
+    required this.lecture,
+    required this.completed,
+    required this.savedSeconds,
+    required this.isActive,
+    required this.isLast,
+    required this.onTap,
+    this.manageMenu,
+  });
+
+  final int number;
+  final VideoLecture lecture;
+  final bool completed;
+  final int savedSeconds;
+  final bool isActive;
+  final bool isLast;
+  final VoidCallback onTap;
+  final Widget? manageMenu;
+
+  @override
+  Widget build(BuildContext context) {
+    final divider = Theme.of(context).dividerColor;
+    final watchedMin = (savedSeconds / 60).floor();
+    final leftMin =
+        (lecture.durationMinutes - watchedMin).clamp(1, lecture.durationMinutes);
+    final meta = isActive
+        ? '5.0 • $leftMin min left'
+        : '5.0 • ${formatLectureDuration(lecture.durationMinutes)}'
+            '${savedSeconds > 0 ? ' • At ${(savedSeconds ~/ 60).toString().padLeft(2, '0')}:${(savedSeconds % 60).toString().padLeft(2, '0')}' : ''}';
+
+    final Widget statusIcon;
+    if (completed) {
+      statusIcon = CircleAvatar(
+        radius: 16,
+        backgroundColor: AppColors.emerald.withValues(alpha: 0.14),
+        child: const Icon(Icons.check_rounded,
+            size: 18, color: AppColors.emerald),
+      );
+    } else if (isActive) {
+      statusIcon = const CircleAvatar(
+        radius: 16,
+        backgroundColor: AppColors.primary,
+        child: Icon(Icons.pause_rounded, size: 18, color: Colors.white),
+      );
+    } else if (lecture.hasPlayableSource) {
+      statusIcon = const Icon(Icons.chevron_right_rounded, size: 22);
+    } else {
+      statusIcon = CircleAvatar(
+        radius: 16,
+        backgroundColor: AppColors.primary.withValues(alpha: 0.12),
+        child: const Icon(Icons.lock_rounded,
+            size: 16, color: AppColors.primary),
+      );
+    }
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 32,
+            child: Column(
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: isActive
+                        ? AppColors.primary.withValues(alpha: 0.10)
+                        : Colors.transparent,
+                    border: Border.all(
+                      color: isActive ? AppColors.primary : divider,
+                      width: 1.3,
+                    ),
+                  ),
+                  child: Center(
+                    child: Text(
+                      '$number',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: isActive ? AppColors.primary : null,
+                      ),
+                    ),
+                  ),
+                ),
+                if (!isLast)
+                  Expanded(
+                    child: Container(width: 2, color: divider),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 7),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            lecture.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Row(
+                            children: [
+                              const Icon(Icons.star_rounded,
+                                  size: 14, color: AppColors.amber),
+                              const SizedBox(width: 3),
+                              Flexible(
+                                child: Text(
+                                  meta,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall
+                                        ?.color,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (manageMenu != null) manageMenu!,
+                    statusIcon,
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

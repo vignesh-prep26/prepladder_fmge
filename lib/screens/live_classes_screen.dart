@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../data/fmge_seed_data.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/edition_selector_bar.dart';
+import '../widgets/prep_ui.dart';
 import 'videos_screen.dart';
 
 /// Matches Screenshot #6: Live Classes screen with Reactive Lap Batch banner,
@@ -18,28 +20,38 @@ class LiveClassesScreen extends StatefulWidget {
 }
 
 class _LiveClassesScreenState extends State<LiveClassesScreen> {
-  int _selectedDay = 6; // Default Fri 6
+  late int _selectedDay;
 
-  static const _weekDays = [
-    (label: 'Mon', day: 2),
-    (label: 'Tue', day: 3),
-    (label: 'Wed', day: 4),
-    (label: 'Thu', day: 5),
-    (label: 'Fri', day: 6),
-    (label: 'Sat', day: 7),
-    (label: 'Sun', day: 8),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _selectedDay = DateTime.now().day;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final sessions = widget.appState.activeEditionLiveSessions;
+    final appState = widget.appState;
+    final sessions = appState.activeEditionLiveSessions;
     final daySessions = sessions
         .where((s) => s.dayNumber == _selectedDay)
         .toList();
     final visibleSessions = daySessions.isEmpty ? sessions : daySessions;
     final batchLabel = sessions.isNotEmpty
         ? sessions.first.batchName
-        : '${widget.appState.selectedEdition.title} Live Batch';
+        : '${appState.selectedEdition.title} Live Batch';
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final monday = today.subtract(Duration(days: now.weekday - 1));
+    final weekDates = List.generate(7, (i) => monday.add(Duration(days: i)));
+
+    final watchedCount =
+        appState.allLectures.where((v) => appState.isVideoCompleted(v.id)).length;
+    final batchDay = sessions.isEmpty
+        ? 1
+        : sessions
+            .map((s) => s.dayNumber)
+            .reduce((a, b) => a > b ? a : b);
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -85,81 +97,84 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
         ),
         const SizedBox(height: 14),
 
-        // Batch Hero Summary Banner (#6)
+        // Batch card: DAY badge + Session Watched / Test Attempted counts
         Container(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            gradient: const LinearGradient(
-              colors: [Color(0xFFEFF6FF), Color(0xFFDBEAFE)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+            borderRadius: BorderRadius.circular(16),
+            color: const Color(0xFFEFF6FF),
             border: Border.all(
               color: AppColors.primary.withValues(alpha: 0.25),
             ),
           ),
-          child: Row(
+          child: Column(
             children: [
-              Container(
-                width: 82,
-                height: 82,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white,
-                  border: Border.all(color: AppColors.primary, width: 3),
-                ),
-                child: const Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      '20',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w900,
-                        color: Color(0xFF0F172A),
+              Row(
+                children: [
+                  Column(
+                    children: [
+                      Container(
+                        width: 78,
+                        height: 78,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white,
+                          border:
+                              Border.all(color: AppColors.primary, width: 3),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Text(
+                              'DAY',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                            Text(
+                              '$batchDay',
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                                color: Color(0xFF0F172A),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    Text(
-                      'Jan',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primary,
+                      const SizedBox(height: 6),
+                      Text(
+                        '${appState.daysRemainingForExam} days remaining',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF475569),
+                        ),
                       ),
+                    ],
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        _BatchCountCard(
+                          icon: Icons.play_circle_outline_rounded,
+                          value: '$watchedCount/${sessions.length}',
+                          label: 'Session Watched',
+                        ),
+                        const SizedBox(height: 10),
+                        _BatchCountCard(
+                          icon: Icons.assignment_outlined,
+                          value:
+                              '${appState.testResults.length}/${appState.allTests.length}',
+                          label: 'Test Attempted',
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${widget.appState.completedLecturesCountForSubject('medicine')}/28 Sessions Watched',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF0F172A),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${widget.appState.testResults.length}/1 Test Attempted',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF0F172A),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Next Grand Test • 18 days remaining',
-                      style: TextStyle(fontSize: 12, color: Color(0xFF475569)),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -188,29 +203,33 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
         ),
         const SizedBox(height: 16),
 
-        const Text(
-          'December',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+        Text(
+          DateFormat('MMMM').format(now),
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
         ),
         const SizedBox(height: 10),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: _weekDays.map((d) {
-            final selected = d.day == _selectedDay;
+          children: weekDates.map((date) {
+            final selected = date.day == _selectedDay;
+            final isToday = date.day == now.day && date.month == now.month;
             return InkWell(
               borderRadius: BorderRadius.circular(14),
-              onTap: () => setState(() => _selectedDay = d.day),
+              onTap: () => setState(() => _selectedDay = date.day),
               child: Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(14),
                   color: selected ? AppColors.primary : Colors.transparent,
+                  border: !selected && isToday
+                      ? Border.all(color: AppColors.primary)
+                      : null,
                 ),
                 child: Column(
                   children: [
                     Text(
-                      d.label,
+                      DateFormat('E').format(date),
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
@@ -219,7 +238,7 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${d.day}',
+                      '${date.day}',
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
@@ -251,14 +270,10 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
                   children: [
                     Row(
                       children: [
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: subject.color.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Icon(subject.icon, color: subject.color),
+                        FacultyAvatar(
+                          faculty: session.faculty,
+                          color: subject.color,
+                          radius: 24,
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -335,6 +350,55 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
           );
         }),
       ],
+    );
+  }
+}
+
+/// Small white count card inside the batch card
+/// (e.g. "0/28  Session Watched").
+class _BatchCountCard extends StatelessWidget {
+  const _BatchCountCard({
+    required this.icon,
+    required this.value,
+    required this.label,
+  });
+
+  final IconData icon;
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.lightBorder),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: AppColors.primary, size: 20),
+          const SizedBox(width: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                value,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 14,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+              Text(
+                label,
+                style: const TextStyle(fontSize: 11, color: Color(0xFF475569)),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

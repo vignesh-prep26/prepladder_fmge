@@ -104,7 +104,7 @@ class _QBankScreenState extends State<QBankScreen> {
         // Search Bar (#10/#12)
         TextField(
           decoration: InputDecoration(
-            hintText: 'Search ${appState.selectedEdition.title} QBank...',
+            hintText: 'Search for Videos, QBank & more',
             prefixIcon: const Icon(Icons.search_rounded),
           ),
           onChanged: (v) => setState(() => _searchQuery = v),

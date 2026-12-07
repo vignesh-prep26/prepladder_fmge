@@ -10,8 +10,9 @@ class AppColors {
   static const coral = Color(0xFFEB5757);
   static const violet = Color(0xFF7C3AED);
 
-  static const lightBg = Color(0xFFF8FAFC);
+  static const lightBg = Color(0xFFFFFFFF);
   static const lightSurface = Color(0xFFFFFFFF);
+  static const lightCard = Color(0xFFF5F8FC);
   static const lightBorder = Color(0xFFE2E8F0);
   static const lightText = Color(0xFF0F172A);
   static const lightMuted = Color(0xFF64748B);
@@ -44,7 +45,7 @@ class AppTheme {
 
   static ThemeData light({
     Color seedColor = AppColors.primary,
-    double cardRadius = 16,
+    double cardRadius = 12,
   }) {
     final scheme = ColorScheme.fromSeed(
       seedColor: seedColor,
@@ -60,7 +61,7 @@ class AppTheme {
       colorScheme: scheme,
       scaffoldBackgroundColor: AppColors.lightBg,
       cardTheme: CardThemeData(
-        color: AppColors.lightSurface,
+        color: AppColors.lightCard,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(cardRadius),
@@ -80,7 +81,7 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.lightBg,
+        fillColor: AppColors.lightCard,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: AppColors.lightBorder),

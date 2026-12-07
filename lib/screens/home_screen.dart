@@ -6,8 +6,11 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/edition_selector_bar.dart';
 import '../widgets/medical_image_viewer.dart';
+import '../widgets/prep_ui.dart';
 import '../widgets/video_import_dialog.dart';
+import 'bookmarks_analytics_screen.dart';
 import 'image_bank_prepai_screen.dart';
+import 'profile_hub_screen.dart';
 import 'quiz_session_screen.dart';
 import 'streaks_stats_screen.dart';
 import 'treasures_screen.dart';
@@ -44,6 +47,315 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _openProfile(BuildContext context, AppState appState) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ProfileHubScreen(appState: appState),
+      ),
+    );
+  }
+
+  Widget _bandIconButton({
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 8),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.white.withValues(alpha: 0.16),
+          ),
+          child: Icon(icon, color: color, size: 19),
+        ),
+      ),
+    );
+  }
+
+  /// Dark-blue header band: "FMGE ▾ / Free Plan" + round icon buttons.
+  Widget _buildHeaderBand(BuildContext context, AppState appState) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF0B2E59), Color(0xFF1D4ED8)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Row(
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    appState.selectedGoal,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                    ),
+                  ),
+                  const Icon(Icons.arrow_drop_down_rounded,
+                      color: Colors.white, size: 20),
+                ],
+              ),
+              const Text(
+                'Free Plan',
+                style: TextStyle(color: Colors.white70, fontSize: 12),
+              ),
+            ],
+          ),
+          const Spacer(),
+          _bandIconButton(
+            icon: Icons.local_fire_department_rounded,
+            color: Colors.amberAccent,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => StreaksStatsScreen(appState: appState),
+              ),
+            ),
+          ),
+          _bandIconButton(
+            icon: Icons.card_giftcard_rounded,
+            color: Colors.white,
+            onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Referral code PREP-FMGE copied!')),
+            ),
+          ),
+          _bandIconButton(
+            icon: Icons.support_agent_rounded,
+            color: Colors.white,
+            onTap: () => _openProfile(context, appState),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => _openProfile(context, appState),
+              child: const CircleAvatar(
+                radius: 18,
+                backgroundColor: Colors.white,
+                child: Text(
+                  'V',
+                  style: TextStyle(
+                    color: Color(0xFF1D4ED8),
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Wide banner card for the next/continue video with an "Enrol now" button.
+  Widget _buildEnrolBanner(BuildContext context, AppState appState) {
+    final video = appState.continueWatchingLecture;
+    if (video == null) return const SizedBox.shrink();
+    final subject = FmgeSeedData.subjectById(video.subjectId);
+
+    void openVideo() => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => VideoPlayerScreen(
+              appState: appState,
+              lecture: video,
+            ),
+          ),
+        );
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        gradient: LinearGradient(
+          colors: [
+            const Color(0xFF0F2942),
+            subject.color.withValues(alpha: 0.9),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.play_circle_fill_rounded,
+                    color: Colors.white, size: 30),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      subject.name.toUpperCase(),
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      video.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      video.faculty,
+                      style:
+                          const TextStyle(color: Colors.white70, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: AppColors.primaryDark,
+              ),
+              onPressed: openVideo,
+              child: const Text('Enrol now'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Shortcut tiles row (QBank Tracker, Compete, PYQ's, Bookmarks,
+  /// Custom Module, Treasures, SPARK Flashcard).
+  Widget _buildShortcutGrid(BuildContext context, AppState appState) {
+    void openQuiz(String title, List<McqQuestion> questions) {
+      if (questions.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No questions available yet.')),
+        );
+        return;
+      }
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => QuizSessionScreen(
+            appState: appState,
+            title: title,
+            questions: questions,
+          ),
+        ),
+      );
+    }
+
+    final tiles = <Widget>[
+      PrepShortcutTile(
+        icon: Icons.fact_check_rounded,
+        label: 'QBank Tracker',
+        color: AppColors.violet,
+        onTap: () => widget.onNavigateTab(2),
+      ),
+      PrepShortcutTile(
+        icon: Icons.groups_rounded,
+        label: 'Compete',
+        color: AppColors.coral,
+        onTap: () => openQuiz(
+          'Compete • Live MCQ Battle',
+          appState.allQuestions.where((q) => q.isPyq).take(10).toList(),
+        ),
+      ),
+      PrepShortcutTile(
+        icon: Icons.history_edu_rounded,
+        label: "PYQ's",
+        color: AppColors.secondary,
+        onTap: () => openQuiz(
+          'PYQ Bank',
+          appState.allQuestions.where((q) => q.isPyq).toList(),
+        ),
+      ),
+      PrepShortcutTile(
+        icon: Icons.bookmark_rounded,
+        label: 'Bookmarks',
+        color: AppColors.primary,
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              appBar:
+                  AppBar(title: const Text('Bookmarks, Notes & Analytics')),
+              body: BookmarksAnalyticsScreen(appState: appState),
+            ),
+          ),
+        ),
+      ),
+      PrepShortcutTile(
+        icon: Icons.dashboard_customize_rounded,
+        label: 'Custom Module',
+        color: AppColors.emerald,
+        onTap: () => widget.onNavigateTab(2),
+      ),
+      PrepShortcutTile(
+        icon: Icons.diamond_rounded,
+        label: 'Treasures',
+        color: AppColors.amber,
+        onTap: () => _openTreasuresPage(context, appState),
+      ),
+      PrepShortcutTile(
+        icon: Icons.bolt_rounded,
+        label: 'SPARK Flashcard',
+        color: AppColors.coral,
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              appBar: AppBar(title: const Text('SPARK Flashcards')),
+              body: TreasuresScreen(appState: appState, initialModeIndex: 1),
+            ),
+          ),
+        ),
+      ),
+    ];
+
+    return GridView.count(
+      crossAxisCount: 4,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 4,
+      crossAxisSpacing: 4,
+      childAspectRatio: 0.82,
+      children: tiles,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final appState = widget.appState;
@@ -64,6 +376,21 @@ class _HomeScreenState extends State<HomeScreen> {
     return ListView(
       padding: EdgeInsets.all(isWide ? 24 : 16),
       children: [
+        _buildHeaderBand(context, appState),
+        const SizedBox(height: 14),
+        const Text(
+          'Hi, Vignesh',
+          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+        ),
+        Text(
+          "Let's continue your ${appState.selectedGoal} prep",
+          style: theme.textTheme.bodySmall,
+        ),
+        const SizedBox(height: 12),
+        _buildEnrolBanner(context, appState),
+        const SizedBox(height: 14),
+        _buildShortcutGrid(context, appState),
+        const SizedBox(height: 16),
         EditionSelectorBar(appState: appState),
         const SizedBox(height: 14),
         _buildHeroBanner(context, appState, dailyGoalProgress),
@@ -851,7 +1178,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 8, vertical: 3),
                                     decoration: BoxDecoration(
-                                      color: AppColors.amber,
+                                      color: AppColors.coral,
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: Text(

@@ -71,6 +71,15 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      # FIX (7 Dec 2026): the repo has no windows/ folder, so
+      # `flutter build windows` has nothing to build and fails in ~2 min.
+      # This regenerates the Windows runner from the Flutter template.
+      # Better long-term fix: run `flutter create --platforms=windows .`
+      # on his laptop once and commit the generated windows/ folder,
+      # then this step can be removed.
+      - name: Generate missing Windows runner
+        run: flutter create --platforms=windows .
+
       - name: Build Windows release
         run: flutter build windows --release
 

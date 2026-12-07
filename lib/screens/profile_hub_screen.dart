@@ -109,69 +109,57 @@ class ProfileHubScreen extends StatelessWidget {
           Card(
             child: ListTile(
               contentPadding: const EdgeInsets.all(16),
-              leading: CircleAvatar(
+              leading: const CircleAvatar(
                 radius: 26,
-                backgroundColor: AppColors.primary.withValues(alpha: 0.14),
-                child: const Icon(
-                  Icons.person_rounded,
-                  size: 30,
-                  color: AppColors.primary,
+                backgroundColor: AppColors.primary,
+                child: Text(
+                  'V',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
               ),
               title: const Text(
-                'Hi, Learner',
+                'Hi, Vignesh',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
               ),
               subtitle: Text(
-                '${appState.selectedGoal} • ${appState.selectedEdition.title} • ${appState.streakDays}-day streak',
+                '${appState.selectedGoal} • Free Plan • ${appState.streakDays}-day streak',
               ),
             ),
           ),
           const SizedBox(height: 16),
-          GridView.count(
-            crossAxisCount: MediaQuery.of(context).size.width >= 720 ? 4 : 3,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            childAspectRatio:
-                MediaQuery.of(context).size.width >= 720 ? 1.5 : 0.95,
-            children: actions.map((item) {
-              return Card(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: item.onTap,
-                  child: Padding(
-                    padding: const EdgeInsets.all(10),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: item.color.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Icon(item.icon, color: item.color),
+          // Menu rows (PrepLadder profile style)
+          Card(
+            child: Column(
+              children: actions.asMap().entries.map((entry) {
+                final item = entry.value;
+                return Column(
+                  children: [
+                    if (entry.key > 0) const Divider(height: 1),
+                    ListTile(
+                      leading: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: item.color.withValues(alpha: 0.13),
+                          borderRadius: BorderRadius.circular(11),
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          item.label,
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
+                        child: Icon(item.icon, color: item.color, size: 21),
+                      ),
+                      title: Text(
+                        item.label,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: item.onTap,
                     ),
-                  ),
-                ),
-              );
-            }).toList(),
+                  ],
+                );
+              }).toList(),
+            ),
           ),
           const SizedBox(height: 18),
           Card(

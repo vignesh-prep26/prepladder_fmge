@@ -85,7 +85,7 @@ class AppState extends ChangeNotifier {
   bool _isSyncing = false;
   String? _lastSyncStatus;
   int _accentColorValue = 0xFF2D81F7;
-  double _cardRadius = 16.0;
+  double _cardRadius = 12.0;
   double _textScale = 1.0;
   bool _showPreviewPanel = false;
 
@@ -445,7 +445,7 @@ class AppState extends ChangeNotifier {
     _syncProfileId = prefs.getString(_kSyncProfileId) ?? 'fmge_learner_1';
     _accentColorValue = prefs.getInt(_kAccentColor) ?? 0xFF2D81F7;
     _selectedGoal = prefs.getString(_kSelectedGoal) ?? 'FMGE';
-    _cardRadius = prefs.getDouble(_kCardRadius) ?? 16.0;
+    _cardRadius = prefs.getDouble(_kCardRadius) ?? 12.0;
     _textScale = prefs.getDouble(_kTextScale) ?? 1.0;
     _showPreviewPanel = prefs.getBool(_kShowPreviewPanel) ?? false;
 
@@ -546,7 +546,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> resetAppearance() async {
     _accentColorValue = 0xFF2563EB;
-    _cardRadius = 16.0;
+    _cardRadius = 12.0;
     _textScale = 1.0;
     _isDarkMode = false;
     await _prefs?.remove(_kAccentColor);

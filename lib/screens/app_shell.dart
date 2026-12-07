@@ -53,27 +53,27 @@ class _AppShellState extends State<AppShell> {
 
   static const _destinations = [
     (
-      label: 'Home',
+      label: 'HOME',
       icon: Icons.home_outlined,
       selectedIcon: Icons.home_rounded,
     ),
     (
-      label: 'Videos',
+      label: 'VIDEOS',
       icon: Icons.play_circle_outline_rounded,
       selectedIcon: Icons.play_circle_fill_rounded,
     ),
     (
-      label: 'QBank',
+      label: 'QBANK',
       icon: Icons.checklist_outlined,
       selectedIcon: Icons.checklist_rounded,
     ),
     (
-      label: 'Tests',
+      label: 'TESTS',
       icon: Icons.description_outlined,
       selectedIcon: Icons.description_rounded,
     ),
     (
-      label: 'Live',
+      label: 'LIVE',
       icon: Icons.videocam_outlined,
       selectedIcon: Icons.videocam_rounded,
     ),
@@ -290,72 +290,82 @@ class _AppShellState extends State<AppShell> {
     final watchedMin = (appState.progressSecondsForVideo(lecture.id) / 60).floor();
     final leftMin = (lecture.durationMinutes - watchedMin).clamp(1, lecture.durationMinutes);
 
-    return Material(
-      elevation: 4,
-      color: Theme.of(context).colorScheme.surface,
-      child: InkWell(
-        onTap: () => Navigator.of(context).push(
+    void openPlayer() => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => VideoPlayerScreen(
               appState: appState,
               lecture: lecture,
             ),
           ),
-        ),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(
-            border: Border(
-              top: BorderSide(color: Theme.of(context).dividerColor),
+        );
+
+    // Floating mini-player bar above the bottom navigation (PrepLadder style).
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+      child: Material(
+        elevation: 6,
+        borderRadius: BorderRadius.circular(14),
+        color: Theme.of(context).colorScheme.surface,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: openPlayer,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Theme.of(context).dividerColor),
             ),
-          ),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 17,
-                backgroundColor: subject.color.withValues(alpha: 0.16),
-                child: Icon(subject.icon, color: subject.color, size: 18),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      lecture.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
-                      ),
-                    ),
-                    Text(
-                      '$leftMin min left • ${subject.name}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
+            child: Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: subject.color.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Icon(subject.icon, color: subject.color, size: 21),
                 ),
-              ),
-              IconButton(
-                tooltip: 'Play Lecture',
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => VideoPlayerScreen(
-                      appState: appState,
-                      lecture: lecture,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        lecture.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '$leftMin min left • ${subject.name}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Material(
+                  color: AppColors.primary,
+                  shape: const CircleBorder(),
+                  child: IconButton(
+                    tooltip: 'Play Lecture',
+                    onPressed: openPlayer,
+                    icon: const Icon(
+                      Icons.play_arrow_rounded,
+                      color: Colors.white,
                     ),
                   ),
                 ),
-                icon: const Icon(
-                  Icons.play_arrow_rounded,
-                  color: AppColors.primary,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -381,27 +391,91 @@ class _AppShellState extends State<AppShell> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'My Goals',
-                  style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: goals.map((g) {
-                    final selected = appState.selectedGoal == g;
-                    return ChoiceChip(
-                      label: Text(g),
-                      selected: selected,
-                      onSelected: (_) async {
-                        await appState.setGoal(g);
-                        if (ctx.mounted) Navigator.of(ctx).pop();
+                Row(
+                  children: [
+                    Text(
+                      'My Goals',
+                      style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                    ),
+                    const Spacer(),
+                    TextButton(
+                      onPressed: () {
+                        Navigator.of(ctx).pop();
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                ProfileHubScreen(appState: appState),
+                          ),
+                        );
                       },
+                      child: const Text('EDIT'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                ...goals.map((g) {
+                  final selected = appState.selectedGoal == g;
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: selected
+                        ? const CircleAvatar(
+                            radius: 13,
+                            backgroundColor: AppColors.primary,
+                            child: Icon(Icons.check_rounded,
+                                size: 16, color: Colors.white),
+                          )
+                        : CircleAvatar(
+                            radius: 13,
+                            backgroundColor: Colors.transparent,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border:
+                                    Border.all(color: Theme.of(ctx).dividerColor),
+                              ),
+                            ),
+                          ),
+                    title: Text(
+                      g == 'FMGE' ? 'FMGE — Free Plan' : g,
+                      style: TextStyle(
+                        fontWeight:
+                            selected ? FontWeight.w800 : FontWeight.w600,
+                      ),
+                    ),
+                    onTap: () async {
+                      await appState.setGoal(g);
+                      if (ctx.mounted) Navigator.of(ctx).pop();
+                    },
+                  );
+                }),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const CircleAvatar(
+                    radius: 13,
+                    backgroundColor: AppColors.primary,
+                    child:
+                        Icon(Icons.add_rounded, size: 16, color: Colors.white),
+                  ),
+                  title: const Text(
+                    'ADD ANOTHER GOAL',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'The Free Plan keeps one active goal — switch goals above anytime.',
+                        ),
+                      ),
                     );
-                  }).toList(),
+                  },
                 ),
                 const Divider(height: 24),
                 Text(

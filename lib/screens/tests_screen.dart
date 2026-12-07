@@ -9,6 +9,7 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/edition_selector_bar.dart';
 import '../widgets/medical_image_viewer.dart';
+import '../widgets/prep_ui.dart';
 import 'quiz_session_screen.dart';
 
 class TestsScreen extends StatefulWidget {
@@ -21,7 +22,7 @@ class TestsScreen extends StatefulWidget {
 }
 
 class _TestsScreenState extends State<TestsScreen> {
-  TestCategory? _selectedCategory; // null = All / Grand default mix
+  TestCategory? _selectedCategory = TestCategory.grand;
   bool _pastExamsMode = false;
   String _query = '';
 
@@ -46,13 +47,12 @@ class _TestsScreenState extends State<TestsScreen> {
       return true;
     }).toList();
 
-    const categoryChips = [
-      (label: 'All Tests', cat: null),
-      (label: 'Grand Tests', cat: TestCategory.grand),
-      (label: 'RRR', cat: TestCategory.rrr),
-      (label: 'T&E', cat: TestCategory.te),
-      (label: 'Mini Tests', cat: TestCategory.mini),
-      (label: 'Subject Test', cat: TestCategory.subject),
+    const categoryTabs = [
+      TestCategory.grand,
+      TestCategory.rrr,
+      TestCategory.te,
+      TestCategory.mini,
+      TestCategory.subject,
     ];
 
     const yearMocks = [
@@ -66,156 +66,199 @@ class _TestsScreenState extends State<TestsScreen> {
       children: [
         EditionSelectorBar(appState: appState),
         const SizedBox(height: 12),
-        TextField(
-          decoration: InputDecoration(
-            hintText: 'Search ${appState.selectedEdition.title} Tests...',
-            prefixIcon: const Icon(Icons.search_rounded),
-          ),
+        PrepSearchBar(
           onChanged: (v) => setState(() => _query = v),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
+        // Category tabs with underline (PrepLadder style)
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
-            children: categoryChips.map((item) {
+            children: categoryTabs.map((cat) {
+              final selected = !_pastExamsMode && _selectedCategory == cat;
               return Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
-                  label: Text(item.label),
-                  selected: !_pastExamsMode && _selectedCategory == item.cat,
-                  onSelected: (_) => setState(() {
+                padding: const EdgeInsets.only(right: 22),
+                child: InkWell(
+                  onTap: () => setState(() {
                     _pastExamsMode = false;
-                    _selectedCategory = item.cat;
+                    _selectedCategory = cat;
                   }),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        cat.label,
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight:
+                              selected ? FontWeight.w800 : FontWeight.w500,
+                          color: selected
+                              ? null
+                              : Theme.of(context).textTheme.bodySmall?.color,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Container(
+                        height: 2.5,
+                        width: 30,
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? AppColors.primary
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               );
             }).toList(),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         Row(
           children: [
             Expanded(
-              child: FilledButton.tonalIcon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: !_pastExamsMode
-                      ? AppColors.primary.withValues(alpha: 0.14)
-                      : null,
-                ),
-                onPressed: () => setState(() => _pastExamsMode = false),
-                icon: Icon(
-                  Icons.check_rounded,
-                  size: 18,
-                  color: !_pastExamsMode ? AppColors.primary : null,
-                ),
-                label: const Text('Mock Tests'),
+              child: _ModePill(
+                label: 'Mock Tests',
+                selected: !_pastExamsMode,
+                showCheck: true,
+                onTap: () => setState(() => _pastExamsMode = false),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: _pastExamsMode
-                      ? AppColors.primary.withValues(alpha: 0.12)
-                      : null,
-                ),
-                onPressed: () => setState(() => _pastExamsMode = true),
-                icon: const Icon(Icons.history_edu_rounded, size: 18),
-                label: const Text('Past Exams'),
+              child: _ModePill(
+                label: 'Past Exams',
+                selected: _pastExamsMode,
+                icon: Icons.history_edu_rounded,
+                onTap: () => setState(() => _pastExamsMode = true),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 18),
         Text(
-          'FMGE Test Series',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
+          DateFormat('MMMM yyyy').format(DateTime.now()).toUpperCase(),
+          style: const TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.6,
+          ),
         ),
-        const SizedBox(height: 4),
-        Text(
-          'DECEMBER 2026 • Timed Grand Tests, RRR, T&E & Past Exam Recall',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
+        if (visibleTests.isEmpty)
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('No tests in this category for the selected edition yet.'),
+            ),
+          ),
         ...visibleTests.map((test) {
-          final color = switch (test.category) {
-            TestCategory.grand => AppColors.primary,
-            TestCategory.rrr => AppColors.amber,
-            TestCategory.te => AppColors.violet,
-            TestCategory.mini => AppColors.secondary,
-            TestCategory.subject => AppColors.emerald,
-            TestCategory.pyq => AppColors.coral,
-          };
+          final comingSoon = test.questionIds.isEmpty;
+
+          void startTest() {
+            if (comingSoon) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('This test is coming soon.')),
+              );
+              return;
+            }
+            final qs = test.questionIds
+                .map((id) =>
+                    appState.allQuestions.firstWhere((q) => q.id == id))
+                .toList();
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => TestRunnerScreen(
+                  appState: appState,
+                  test: test,
+                  questions: qs,
+                ),
+              ),
+            );
+          }
 
           return Padding(
-            padding: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.only(bottom: 10),
             child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: color.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            test.category.label,
-                            style: TextStyle(
-                              color: color,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 12,
-                            ),
-                          ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: startTest,
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE3F0FB),
+                          borderRadius: BorderRadius.circular(11),
                         ),
-                        const Spacer(),
-                        Text(
-                          '${test.questionIds.length} Qs • ${test.durationMinutes} min',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      test.title,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 16,
+                        child: const Icon(Icons.emoji_events_rounded,
+                            color: AppColors.secondary),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(test.subtitle),
-                    const SizedBox(height: 12),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: FilledButton.icon(
-                        onPressed: () {
-                          final qs = test.questionIds
-                              .map((id) => appState.allQuestions
-                                  .firstWhere((q) => q.id == id))
-                              .toList();
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => TestRunnerScreen(
-                                appState: appState,
-                                test: test,
-                                questions: qs,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (comingSoon)
+                              Container(
+                                margin: const EdgeInsets.only(bottom: 4),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(4),
+                                  border: Border.all(
+                                      color: Theme.of(context).dividerColor),
+                                ),
+                                child: const Text(
+                                  'COMING SOON',
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.4,
+                                  ),
+                                ),
+                              ),
+                            Text(
+                              test.title,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 15,
                               ),
                             ),
-                          );
-                        },
-                        icon: const Icon(Icons.timer_rounded),
-                        label: const Text('Start Test'),
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                Icon(Icons.lock_outline_rounded,
+                                    size: 13,
+                                    color: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall
+                                        ?.color),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '${test.questionIds.length} • ${test.durationMinutes} min',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      if (!comingSoon)
+                        FilledButton(
+                          onPressed: startTest,
+                          child: const Text('Start'),
+                        )
+                      else
+                        const Icon(Icons.chevron_right_rounded),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -738,6 +781,65 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
             );
           }),
         ],
+      ),
+    );
+  }
+}
+
+/// Mock Tests / Past Exams toggle pill (PrepLadder style): the selected
+/// pill gets a soft blue fill; "Mock Tests" also shows a small blue check.
+class _ModePill extends StatelessWidget {
+  const _ModePill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.showCheck = false,
+    this.icon,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final bool showCheck;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 10),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          color: selected
+              ? AppColors.primary.withValues(alpha: 0.10)
+              : Colors.transparent,
+          border: Border.all(
+            color: selected ? AppColors.primary : Theme.of(context).dividerColor,
+            width: selected ? 1.3 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (showCheck && selected) ...[
+              const Icon(Icons.check_rounded,
+                  size: 17, color: AppColors.primary),
+              const SizedBox(width: 5),
+            ] else if (icon != null) ...[
+              Icon(icon, size: 17, color: selected ? AppColors.primary : null),
+              const SizedBox(width: 5),
+            ],
+            Text(
+              label,
+              style: TextStyle(
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                color: selected ? AppColors.primary : null,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

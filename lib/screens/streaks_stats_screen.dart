@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../data/fmge_seed_data.dart';
+import '../models/fmge_models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import 'bookmarks_analytics_screen.dart';
@@ -109,6 +111,67 @@ class _StreaksStatsScreenState extends State<StreaksStatsScreen> {
           final goalPct = (appState.todayMcqCount / appState.dailyMcqGoal)
               .clamp(0.0, 1.0);
 
+          // Real watch time from saved per-video progress.
+          var watchSeconds = 0;
+          for (final v in appState.allLectures) {
+            watchSeconds += appState.progressSecondsForVideo(v.id);
+          }
+          final watchLabel = watchSeconds >= 3600
+              ? '${(watchSeconds / 3600).toStringAsFixed(1)} hr'
+              : '${(watchSeconds / 60).floor()} min';
+
+          // Average time per question from finished tests.
+          var testSeconds = 0;
+          var testQuestions = 0;
+          for (final r in appState.testResults) {
+            testSeconds += r.timeSpentSeconds;
+            testQuestions += r.totalQuestions;
+          }
+          final avgTimeLabel =
+              testQuestions == 0 ? '0 sec' : '${(testSeconds / testQuestions).round()} sec';
+
+          TestCategory? categoryOf(String testId) {
+            for (final t in appState.allTests) {
+              if (t.id == testId) return t.category;
+            }
+            return null;
+          }
+
+          final discussionCount = appState.testResults
+              .where((r) => categoryOf(r.testId) == TestCategory.te)
+              .length;
+          final pastExamCount = appState.testResults
+              .where((r) => categoryOf(r.testId) == TestCategory.pyq)
+              .length;
+          final overallTestPct = appState.testResults.isEmpty
+              ? appState.overallAccuracyPercent
+              : appState.testResults
+                      .map((r) => r.accuracyPercent)
+                      .reduce((a, b) => a + b) /
+                  appState.testResults.length;
+
+          // Milestones for the streak progress bar.
+          const milestones = [3, 7, 14, 30, 60, 100];
+          final nextMilestone = milestones.firstWhere(
+            (m) => m > appState.streakDays,
+            orElse: () => milestones.last,
+          );
+          final prevMilestone = milestones
+              .where((m) => m <= appState.streakDays)
+              .fold(0, (a, b) => a > b ? a : b);
+          final milestonePct = nextMilestone == prevMilestone
+              ? 1.0
+              : ((appState.streakDays - prevMilestone) /
+                      (nextMilestone - prevMilestone))
+                  .clamp(0.0, 1.0);
+
+          // Current-month streak calendar.
+          final now = DateTime.now();
+          final firstOfMonth = DateTime(now.year, now.month, 1);
+          final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
+          final leadingBlanks = firstOfMonth.weekday % 7; // Sunday-first
+          final monthLabel = DateFormat('MMMM yyyy').format(now);
+
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -172,6 +235,12 @@ class _StreaksStatsScreenState extends State<StreaksStatsScreen> {
                               ),
                               child: Column(
                                 children: [
+                                  const Icon(
+                                    Icons.local_fire_department_rounded,
+                                    color: AppColors.amber,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(height: 4),
                                   const Text(
                                     'CURRENT STREAK',
                                     style: TextStyle(
@@ -201,6 +270,12 @@ class _StreaksStatsScreenState extends State<StreaksStatsScreen> {
                               ),
                               child: Column(
                                 children: [
+                                  const Icon(
+                                    Icons.workspace_premium_rounded,
+                                    color: AppColors.primary,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(height: 4),
                                   const Text(
                                     'LONGEST STREAK',
                                     style: TextStyle(
@@ -221,6 +296,65 @@ class _StreaksStatsScreenState extends State<StreaksStatsScreen> {
                             ),
                           ),
                         ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Milestones progress (flame track toward the next milestone)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Milestones',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14,
+                            ),
+                          ),
+                          Text(
+                            'Next Milestone: $nextMilestone days',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Stack(
+                        alignment: Alignment.centerLeft,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(999),
+                            child: LinearProgressIndicator(
+                              value: milestonePct == 0 ? 0.04 : milestonePct,
+                              minHeight: 10,
+                              backgroundColor: AppColors.amber
+                                  .withValues(alpha: 0.16),
+                              valueColor: const AlwaysStoppedAnimation<Color>(
+                                  AppColors.amber),
+                            ),
+                          ),
+                          const Padding(
+                            padding: EdgeInsets.only(left: 6),
+                            child: Icon(
+                              Icons.local_fire_department_rounded,
+                              size: 15,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '${appState.streakDays} of $nextMilestone days toward your next streak medal',
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
                   ),
@@ -262,6 +396,11 @@ class _StreaksStatsScreenState extends State<StreaksStatsScreen> {
                           letterSpacing: 0.4,
                         ),
                       ),
+                      const SizedBox(height: 2),
+                      Text(
+                        monthLabel,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                       const SizedBox(height: 8),
                       const Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -285,28 +424,43 @@ class _StreaksStatsScreenState extends State<StreaksStatsScreen> {
                           mainAxisSpacing: 6,
                           crossAxisSpacing: 6,
                         ),
-                        itemCount: 14,
+                        itemCount: leadingBlanks + daysInMonth,
                         itemBuilder: (ctx, i) {
-                          final active = i >= 14 - appState.streakDays.clamp(1, 7);
+                          if (i < leadingBlanks) {
+                            return const SizedBox.shrink();
+                          }
+                          final day = i - leadingBlanks + 1;
+                          final isToday = day == now.day;
+                          final inStreak = day <= now.day &&
+                              day > now.day - appState.streakDays;
                           return Container(
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: active
-                                  ? AppColors.amber.withValues(alpha: 0.2)
-                                  : Theme.of(context)
-                                      .dividerColor
-                                      .withValues(alpha: 0.14),
+                              color: isToday
+                                  ? AppColors.primary
+                                  : inStreak
+                                      ? AppColors.amber.withValues(alpha: 0.2)
+                                      : Theme.of(context)
+                                          .dividerColor
+                                          .withValues(alpha: 0.10),
                             ),
                             child: Center(
-                              child: active
+                              child: inStreak && !isToday
                                   ? const Icon(
                                       Icons.local_fire_department_rounded,
                                       size: 16,
                                       color: AppColors.amber,
                                     )
                                   : Text(
-                                      '${i + 1}',
-                                      style: const TextStyle(fontSize: 11),
+                                      '$day',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: isToday
+                                            ? FontWeight.w800
+                                            : FontWeight.w500,
+                                        color:
+                                            isToday ? Colors.white : null,
+                                      ),
                                     ),
                             ),
                           );
@@ -365,14 +519,15 @@ class _StreaksStatsScreenState extends State<StreaksStatsScreen> {
                         children: [
                           Expanded(
                             child: _StatTile(
-                              label: 'VIDEOS COMPLETED',
+                              label: 'VIDEO COMPLETED',
                               value: '$completedVideos',
                             ),
                           ),
                           Expanded(
                             child: _StatTile(
                               label: 'QBANK COMPLETED',
-                              value: '$attemptedQs of $totalSubjectQs',
+                              value: '$attemptedQs',
+                              sub: 'of $totalSubjectQs',
                             ),
                           ),
                         ],
@@ -382,14 +537,14 @@ class _StreaksStatsScreenState extends State<StreaksStatsScreen> {
                         children: [
                           Expanded(
                             child: _StatTile(
-                              label: 'TESTS COMPLETED',
-                              value: '${appState.testResults.length}',
+                              label: 'VIDEOS WATCH TIME',
+                              value: watchLabel,
                             ),
                           ),
                           Expanded(
                             child: _StatTile(
-                              label: 'VIDEO WATCH TIME',
-                              value: '${(completedVideos * 0.6).toStringAsFixed(1)} hr',
+                              label: 'QUESTIONS ATTEMPTED',
+                              value: '$attemptedQs',
                             ),
                           ),
                         ],
@@ -413,9 +568,45 @@ class _StreaksStatsScreenState extends State<StreaksStatsScreen> {
                           ),
                           Expanded(
                             child: _StatTile(
-                              label: 'ACCURACY',
-                              value: '${accuracy.toStringAsFixed(0)}%',
+                              label: 'AVG. TIME',
+                              value: avgTimeLabel,
                               valueColor: AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const Divider(height: 20),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _StatTile(
+                              label: 'OVERALL TEST PERFORMANCE',
+                              value:
+                                  '${overallTestPct.toStringAsFixed(0)}%',
+                              valueColor: AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _StatTile(
+                              label: 'MOCK TESTS',
+                              value: '${appState.testResults.length}',
+                            ),
+                          ),
+                          Expanded(
+                            child: _StatTile(
+                              label: 'DISCUSSION',
+                              value: '$discussionCount',
+                            ),
+                          ),
+                          Expanded(
+                            child: _StatTile(
+                              label: 'PAST EXAMS',
+                              value: '$pastExamCount',
                             ),
                           ),
                         ],
@@ -437,24 +628,42 @@ class _StatTile extends StatelessWidget {
     required this.label,
     required this.value,
     this.valueColor,
+    this.sub,
   });
 
   final String label;
   final String value;
   final Color? valueColor;
+  final String? sub;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: valueColor,
-          ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: valueColor,
+              ),
+            ),
+            if (sub != null) ...[
+              const SizedBox(width: 5),
+              Text(
+                sub!,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: Theme.of(context).textTheme.bodySmall?.color,
+                ),
+              ),
+            ],
+          ],
         ),
         const SizedBox(height: 2),
         Text(
