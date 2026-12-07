@@ -1629,7 +1629,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            focusTest!.title,
+                            focusTest.title,
                             style: const TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 15,
@@ -1642,7 +1642,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   size: 16, color: AppColors.primary),
                               const SizedBox(width: 5),
                               Text(
-                                '${focusTest!.questionIds.length} Ques • ${focusTest!.durationMinutes} Mins',
+                                '${focusTest.questionIds.length} Ques • ${focusTest.durationMinutes} Mins',
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ],
