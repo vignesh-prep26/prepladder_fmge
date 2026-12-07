@@ -1,7 +1,7 @@
 {
-  "version": "1.0.3",
-  "buildNumber": 4,
-  "apkUrl": "https://github.com/vignesh-prep26/prepladder_fmge/releases/download/v1.0.3/app-release.apk",
-  "releaseNotes": "Videos now play without entering any key. The key boxes in Settings are removed.",
+  "version": "1.0.4",
+  "buildNumber": 5,
+  "apkUrl": "https://github.com/vignesh-prep26/prepladder_fmge/releases/download/v1.0.4/app-release.apk",
+  "releaseNotes": "New PrepLadder-style look: Home, Videos, QBank, Tests and Live tabs, subjects grouped by Prof with teacher names, Continue Watching, Questions of the Day and Streaks.",
   "forceUpdate": false
 }
