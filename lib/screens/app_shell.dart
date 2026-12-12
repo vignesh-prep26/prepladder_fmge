@@ -10,6 +10,7 @@ import '../widgets/update_dialog.dart';
 import '../widgets/video_import_dialog.dart';
 import 'home_screen.dart';
 import 'live_classes_screen.dart';
+import 'more_features_screen.dart';
 import 'profile_hub_screen.dart';
 import 'qbank_screen.dart';
 import 'streaks_stats_screen.dart';
@@ -287,8 +288,10 @@ class _AppShellState extends State<AppShell> {
     VideoLecture lecture,
   ) {
     final subject = FmgeSeedData.subjectById(lecture.subjectId);
-    final watchedMin = (appState.progressSecondsForVideo(lecture.id) / 60).floor();
-    final leftMin = (lecture.durationMinutes - watchedMin).clamp(1, lecture.durationMinutes);
+    final watchedMin =
+        (appState.progressSecondsForVideo(lecture.id) / 60).floor();
+    final leftMin = (lecture.durationMinutes - watchedMin)
+        .clamp(1, lecture.durationMinutes);
 
     void openPlayer() => Navigator.of(context).push(
           MaterialPageRoute<void>(
@@ -405,8 +408,7 @@ class _AppShellState extends State<AppShell> {
                         Navigator.of(ctx).pop();
                         Navigator.of(context).push(
                           MaterialPageRoute<void>(
-                            builder: (_) =>
-                                ProfileHubScreen(appState: appState),
+                            builder: (_) => SettingsScreen(appState: appState),
                           ),
                         );
                       },
@@ -432,8 +434,8 @@ class _AppShellState extends State<AppShell> {
                             child: Container(
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                border:
-                                    Border.all(color: Theme.of(ctx).dividerColor),
+                                border: Border.all(
+                                    color: Theme.of(ctx).dividerColor),
                               ),
                             ),
                           ),
@@ -468,11 +470,9 @@ class _AppShellState extends State<AppShell> {
                   ),
                   onTap: () {
                     Navigator.of(ctx).pop();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'The Free Plan keeps one active goal — switch goals above anytime.',
-                        ),
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => PlansScreen(appState: appState),
                       ),
                     );
                   },

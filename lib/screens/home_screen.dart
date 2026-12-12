@@ -10,6 +10,8 @@ import '../widgets/prep_ui.dart';
 import '../widgets/video_import_dialog.dart';
 import 'bookmarks_analytics_screen.dart';
 import 'image_bank_prepai_screen.dart';
+import 'more_features_screen.dart';
+import 'tests_screen.dart';
 import 'profile_hub_screen.dart';
 import 'quiz_session_screen.dart';
 import 'streaks_stats_screen.dart';
@@ -101,29 +103,36 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       child: Row(
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    appState.selectedGoal,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 16,
+          InkWell(
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => PlansScreen(appState: appState),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      appState.selectedGoal,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                      ),
                     ),
-                  ),
-                  const Icon(Icons.arrow_drop_down_rounded,
-                      color: Colors.white, size: 20),
-                ],
-              ),
-              const Text(
-                'Free Plan',
-                style: TextStyle(color: Colors.white70, fontSize: 12),
-              ),
-            ],
+                    const Icon(Icons.arrow_drop_down_rounded,
+                        color: Colors.white, size: 20),
+                  ],
+                ),
+                const Text(
+                  'Free Plan',
+                  style: TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+              ],
+            ),
           ),
           const Spacer(),
           _bandIconButton(
@@ -138,14 +147,29 @@ class _HomeScreenState extends State<HomeScreen> {
           _bandIconButton(
             icon: Icons.card_giftcard_rounded,
             color: Colors.white,
-            onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Referral code PREP-FMGE copied!')),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ReferEarnScreen(appState: appState),
+              ),
             ),
           ),
           _bandIconButton(
             icon: Icons.support_agent_rounded,
             color: Colors.white,
-            onTap: () => _openProfile(context, appState),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => SupportScreen(appState: appState),
+              ),
+            ),
+          ),
+          _bandIconButton(
+            icon: Icons.notifications_rounded,
+            color: Colors.white,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => NotificationsScreen(appState: appState),
+              ),
+            ),
           ),
           Padding(
             padding: const EdgeInsets.only(left: 8),
@@ -259,7 +283,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 foregroundColor: AppColors.primaryDark,
               ),
               onPressed: openVideo,
-              child: const Text('Enrol now'),
+              child: const Text('Watch now'),
             ),
           ),
         ],
@@ -270,47 +294,38 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Shortcut tiles row (QBank Tracker, Compete, PYQ's, Bookmarks,
   /// Custom Module, Treasures, SPARK Flashcard).
   Widget _buildShortcutGrid(BuildContext context, AppState appState) {
-    void openQuiz(String title, List<McqQuestion> questions) {
-      if (questions.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No questions available yet.')),
-        );
-        return;
-      }
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => QuizSessionScreen(
-            appState: appState,
-            title: title,
-            questions: questions,
-          ),
-        ),
-      );
-    }
-
     final tiles = <Widget>[
       PrepShortcutTile(
         icon: Icons.fact_check_rounded,
         label: 'QBank Tracker',
         color: AppColors.violet,
-        onTap: () => widget.onNavigateTab(2),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              appBar: AppBar(title: const Text('QBank Tracker')),
+              body: BookmarksAnalyticsScreen(appState: appState),
+            ),
+          ),
+        ),
       ),
       PrepShortcutTile(
         icon: Icons.groups_rounded,
         label: 'Compete',
         color: AppColors.coral,
-        onTap: () => openQuiz(
-          'Compete • Live MCQ Battle',
-          appState.allQuestions.where((q) => q.isPyq).take(10).toList(),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => CompeteScreen(appState: appState),
+          ),
         ),
       ),
       PrepShortcutTile(
         icon: Icons.history_edu_rounded,
         label: "PYQ's",
         color: AppColors.secondary,
-        onTap: () => openQuiz(
-          'PYQ Bank',
-          appState.allQuestions.where((q) => q.isPyq).toList(),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => PyqScreen(appState: appState),
+          ),
         ),
       ),
       PrepShortcutTile(
@@ -320,8 +335,7 @@ class _HomeScreenState extends State<HomeScreen> {
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => Scaffold(
-              appBar:
-                  AppBar(title: const Text('Bookmarks, Notes & Analytics')),
+              appBar: AppBar(title: const Text('Bookmarks, Notes & Analytics')),
               body: BookmarksAnalyticsScreen(appState: appState),
             ),
           ),
@@ -331,7 +345,11 @@ class _HomeScreenState extends State<HomeScreen> {
         icon: Icons.dashboard_customize_rounded,
         label: 'Custom Module',
         color: AppColors.emerald,
-        onTap: () => widget.onNavigateTab(2),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => CustomModuleScreen(appState: appState),
+          ),
+        ),
       ),
       PrepShortcutTile(
         icon: Icons.diamond_rounded,
@@ -449,7 +467,7 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 10),
         _buildTopSubjectsStrip(context, appState),
         const SizedBox(height: 20),
-        _buildReferAndWatermarkSection(context),
+        _buildReferAndWatermarkSection(context, appState),
       ],
     );
   }
@@ -461,8 +479,7 @@ class _HomeScreenState extends State<HomeScreen> {
   ) {
     final edition = appState.selectedEdition;
     final editionLectures = appState.lecturesForEdition(edition);
-    final localCount =
-        editionLectures.where((l) => l.hasPlayableSource).length;
+    final localCount = editionLectures.where((l) => l.hasPlayableSource).length;
 
     final features = switch (edition) {
       PrepLadderEdition.v6 => [
@@ -508,7 +525,7 @@ class _HomeScreenState extends State<HomeScreen> {
             title: 'Clinical Vignette Recall',
             subtitle: 'FMGE PYQ Mega Bank & Explanations',
             icon: Icons.medical_services_rounded,
-            tab: 3,
+            tab: 6,
           ),
           (
             title: 'Image & Table Treasures X',
@@ -534,7 +551,7 @@ class _HomeScreenState extends State<HomeScreen> {
             title: 'Smart Flashcard Mode',
             subtitle: 'Flip-Card Rapid Recall + Custom Notes',
             icon: Icons.style_rounded,
-            tab: 4,
+            tab: 7,
           ),
           (
             title: 'Weak-Subject Analytics',
@@ -615,8 +632,30 @@ class _HomeScreenState extends State<HomeScreen> {
                           } else if (f.tab == 5) {
                             Navigator.of(context).push(
                               MaterialPageRoute<void>(
-                                builder: (_) =>
-                                    StreaksStatsScreen(appState: appState),
+                                builder: (_) => Scaffold(
+                                  appBar: AppBar(
+                                      title:
+                                          const Text('Weak-Subject Analytics')),
+                                  body: BookmarksAnalyticsScreen(
+                                      appState: appState),
+                                ),
+                              ),
+                            );
+                          } else if (f.tab == 6) {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => PyqScreen(appState: appState),
+                              ),
+                            );
+                          } else if (f.tab == 7) {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => Scaffold(
+                                  appBar: AppBar(
+                                      title: const Text('SPARK Flashcards')),
+                                  body: TreasuresScreen(
+                                      appState: appState, initialModeIndex: 1),
+                                ),
                               ),
                             );
                           } else {
@@ -652,9 +691,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                     ),
                                     Text(
                                       f.subtitle,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall,
+                                      style:
+                                          Theme.of(context).textTheme.bodySmall,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -1113,26 +1151,26 @@ class _HomeScreenState extends State<HomeScreen> {
         label: 'Image Bank & LRR',
         color: AppColors.secondary,
         onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => ImageBankPrepAiScreen(
-              appState: widget.appState,
-              initialTabIndex: 0,
+              MaterialPageRoute<void>(
+                builder: (_) => ImageBankPrepAiScreen(
+                  appState: widget.appState,
+                  initialTabIndex: 0,
+                ),
+              ),
             ),
-          ),
-        ),
       ),
       (
         icon: Icons.psychology_rounded,
         label: 'PrepAI Helper',
         color: AppColors.coral,
         onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => ImageBankPrepAiScreen(
-              appState: widget.appState,
-              initialTabIndex: 2,
+              MaterialPageRoute<void>(
+                builder: (_) => ImageBankPrepAiScreen(
+                  appState: widget.appState,
+                  initialTabIndex: 2,
+                ),
+              ),
             ),
-          ),
-        ),
       ),
     ];
 
@@ -1312,10 +1350,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: InkWell(
                               onTap: () => Navigator.of(context).push(
                                 MaterialPageRoute<void>(
-                                  builder: (_) => VideoPlayerScreen(
-                                    appState: appState,
-                                    lecture: lec,
-                                  ),
+                                  builder: (_) =>
+                                      NotesScreen(appState: appState),
                                 ),
                               ),
                               child: const Padding(
@@ -1458,7 +1494,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Challenge peers in live MCQ battles',
+                        'Timed PYQ challenge — beat your best score',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
@@ -1469,11 +1505,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ? null
                       : () => Navigator.of(context).push(
                             MaterialPageRoute<void>(
-                              builder: (_) => QuizSessionScreen(
-                                appState: appState,
-                                title: 'Compete • Live MCQ Battle',
-                                questions: recallPool,
-                              ),
+                              builder: (_) => CompeteScreen(appState: appState),
                             ),
                           ),
                   child: const Text('Start'),
@@ -1608,7 +1640,28 @@ class _HomeScreenState extends State<HomeScreen> {
           Card(
             child: InkWell(
               borderRadius: BorderRadius.circular(16),
-              onTap: () => widget.onNavigateTab(3),
+              onTap: () {
+                final test = focusTest;
+                if (test.questionIds.isEmpty) {
+                  widget.onNavigateTab(3);
+                  return;
+                }
+                final qs = test.questionIds
+                    .map((id) => appState.allQuestions
+                        .where((q) => q.id == id)
+                        .firstOrNull)
+                    .whereType<McqQuestion>()
+                    .toList();
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => TestRunnerScreen(
+                      appState: appState,
+                      test: test,
+                      questions: qs,
+                    ),
+                  ),
+                );
+              },
               child: Padding(
                 padding: const EdgeInsets.all(14),
                 child: Row(
@@ -1661,7 +1714,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildReferAndWatermarkSection(BuildContext context) {
+  Widget _buildReferAndWatermarkSection(BuildContext context, AppState appState) {
     return Column(
       children: [
         Card(
@@ -1711,13 +1764,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(width: 12),
                 FilledButton(
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Referral code PREP-FMGE copied!'),
-                      ),
-                    );
-                  },
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ReferEarnScreen(appState: appState),
+                    ),
+                  ),
                   child: const Text('Refer now'),
                 ),
               ],

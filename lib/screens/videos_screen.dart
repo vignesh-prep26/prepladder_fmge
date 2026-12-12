@@ -9,6 +9,7 @@ import '../widgets/prep_ui.dart';
 import '../widgets/video_import_dialog.dart';
 import 'bookmarks_analytics_screen.dart';
 import 'image_bank_prepai_screen.dart';
+import 'more_features_screen.dart';
 import 'treasures_screen.dart';
 import 'video_player_screen.dart';
 
@@ -65,10 +66,10 @@ class _VideosScreenState extends State<VideosScreen> {
             Expanded(
               child: PrepSearchBar(
                 onChanged: (v) => setState(() => _query = v),
-                onInfoTap: () => showVideoImportDialog(
-                  context,
-                  appState,
-                  preselectedEdition: activeEdition,
+                onInfoTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => GlobalSearchScreen(appState: appState),
+                  ),
                 ),
               ),
             ),
@@ -107,6 +108,11 @@ class _VideosScreenState extends State<VideosScreen> {
                 ),
                 child: const Text('Upload'),
               ),
+              onTap: () => showVideoImportDialog(
+                context,
+                appState,
+                preselectedEdition: activeEdition,
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -129,7 +135,11 @@ class _VideosScreenState extends State<VideosScreen> {
                 icon: Icons.edit_note_rounded,
                 label: 'Notes',
                 color: AppColors.emerald,
-                onTap: () => _openBookmarksModal(context, appState),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => NotesScreen(appState: appState),
+                  ),
+                ),
               ),
             ),
             const SizedBox(width: 10),
@@ -188,9 +198,8 @@ class _VideosScreenState extends State<VideosScreen> {
         const SizedBox(height: 8),
 
         ...ProfGroup.values.map((group) {
-          final groupSubjects = filteredSubjects
-              .where((s) => s.profGroup == group)
-              .toList();
+          final groupSubjects =
+              filteredSubjects.where((s) => s.profGroup == group).toList();
           if (groupSubjects.isEmpty) return const SizedBox.shrink();
           final expanded = _expandedGroups.contains(group) || q.isNotEmpty;
 
@@ -219,9 +228,7 @@ class _VideosScreenState extends State<VideosScreen> {
                         ),
                       ),
                       Icon(
-                        expanded
-                            ? Icons.remove_rounded
-                            : Icons.add_rounded,
+                        expanded ? Icons.remove_rounded : Icons.add_rounded,
                         size: 20,
                       ),
                     ],
@@ -251,8 +258,8 @@ class _VideosScreenState extends State<VideosScreen> {
                             color: subject.color.withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child:
-                              Icon(subject.icon, color: subject.color, size: 24),
+                          child: Icon(subject.icon,
+                              color: subject.color, size: 24),
                         ),
                         title: Text(
                           subject.name,
@@ -328,10 +335,7 @@ class _VideosScreenState extends State<VideosScreen> {
           isNew: true,
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
-              builder: (_) => Scaffold(
-                appBar: AppBar(title: const Text('Blueprint • Treasures')),
-                body: TreasuresScreen(appState: appState),
-              ),
+              builder: (_) => BlueprintScreen(appState: appState),
             ),
           ),
         ),
@@ -346,6 +350,7 @@ class _VideosScreenState extends State<VideosScreen> {
               builder: (_) => SubjectLecturesScreen(
                 appState: appState,
                 subject: FmgeSeedData.subjectById('anatomy'),
+                editionFilter: appState.selectedEdition,
               ),
             ),
           ),
@@ -354,13 +359,13 @@ class _VideosScreenState extends State<VideosScreen> {
           icon: Icons.hub_rounded,
           color: AppColors.emerald,
           title: 'Integrated Essentials',
-          subtitle: 'A structured solution for connected clinical understanding',
+          subtitle:
+              'A structured solution for connected clinical understanding',
           isNew: true,
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) => Scaffold(
-                appBar:
-                    AppBar(title: const Text('Treasures & Integrated XI')),
+                appBar: AppBar(title: const Text('Treasures & Integrated XI')),
                 body: TreasuresScreen(appState: appState, initialModeIndex: 2),
               ),
             ),
@@ -591,16 +596,16 @@ class _SubjectLecturesScreenState extends State<SubjectLecturesScreen> {
           final completed = appState.isVideoCompleted(lec.id);
           final sec = appState.progressSecondsForVideo(lec.id);
           final matchesStatus = switch (_statusFilter) {
-            'Free' => lec.tags.contains('Free') || lec.hasPlayableSource,
+            'Free' => lec.tags.contains('Free'),
             'Completed' => completed,
             'Not Started' => !completed && sec == 0,
             'Paused' => !completed && sec > 0,
-            'Downloaded' => lec.hasPlayableSource,
+            'Downloaded' => lec.sourceType == VideoSourceType.localFile ||
+                lec.sourceType == VideoSourceType.asset,
             _ => true,
           };
           if (!matchesStatus) return false;
-          if (query.isNotEmpty &&
-              !lec.title.toLowerCase().contains(query)) {
+          if (query.isNotEmpty && !lec.title.toLowerCase().contains(query)) {
             return false;
           }
           return true;
@@ -824,10 +829,8 @@ class _SubjectLecturesScreenState extends State<SubjectLecturesScreen> {
                             style: TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 13.5,
-                              color: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
-                                  ?.color,
+                              color:
+                                  Theme.of(context).textTheme.bodySmall?.color,
                             ),
                           ),
                         ),
@@ -845,14 +848,21 @@ class _SubjectLecturesScreenState extends State<SubjectLecturesScreen> {
                           savedSeconds: savedSec,
                           isActive: isActive,
                           isLast: numberOf[lecture.id] == filtered.length,
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => VideoPlayerScreen(
-                                appState: appState,
-                                lecture: lecture,
-                              ),
-                            ),
-                          ),
+                          onTap: lecture.hasPlayableSource
+                              ? () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => VideoPlayerScreen(
+                                        appState: appState,
+                                        lecture: lecture,
+                                      ),
+                                    ),
+                                  )
+                              : () => showVideoImportDialog(
+                                    context,
+                                    appState,
+                                    preselectedEdition: activeEdition,
+                                    preselectedSubjectId: subject.id,
+                                  ),
                           manageMenu: lecture.sourceType ==
                                   VideoSourceType.localFile
                               ? PopupMenuButton<String>(
@@ -927,8 +937,8 @@ class _LectureTimelineRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final divider = Theme.of(context).dividerColor;
     final watchedMin = (savedSeconds / 60).floor();
-    final leftMin =
-        (lecture.durationMinutes - watchedMin).clamp(1, lecture.durationMinutes);
+    final leftMin = (lecture.durationMinutes - watchedMin)
+        .clamp(1, lecture.durationMinutes);
     final meta = isActive
         ? '5.0 • $leftMin min left'
         : '5.0 • ${formatLectureDuration(lecture.durationMinutes)}'
@@ -939,8 +949,8 @@ class _LectureTimelineRow extends StatelessWidget {
       statusIcon = CircleAvatar(
         radius: 16,
         backgroundColor: AppColors.emerald.withValues(alpha: 0.14),
-        child: const Icon(Icons.check_rounded,
-            size: 18, color: AppColors.emerald),
+        child:
+            const Icon(Icons.check_rounded, size: 18, color: AppColors.emerald),
       );
     } else if (isActive) {
       statusIcon = const CircleAvatar(
@@ -954,8 +964,8 @@ class _LectureTimelineRow extends StatelessWidget {
       statusIcon = CircleAvatar(
         radius: 16,
         backgroundColor: AppColors.primary.withValues(alpha: 0.12),
-        child: const Icon(Icons.lock_rounded,
-            size: 16, color: AppColors.primary),
+        child:
+            const Icon(Icons.lock_rounded, size: 16, color: AppColors.primary),
       );
     }
 

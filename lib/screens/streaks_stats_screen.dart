@@ -108,8 +108,8 @@ class _StreaksStatsScreenState extends State<StreaksStatsScreen> {
               ? appState.totalCorrectMcqs
               : ((accuracy / 100) * attemptedQs).round();
           final wrongQs = (attemptedQs - correctQs).clamp(0, attemptedQs);
-          final goalPct = (appState.todayMcqCount / appState.dailyMcqGoal)
-              .clamp(0.0, 1.0);
+          final goalPct =
+              (appState.todayMcqCount / appState.dailyMcqGoal).clamp(0.0, 1.0);
 
           // Real watch time from saved per-video progress.
           var watchSeconds = 0;
@@ -127,8 +127,9 @@ class _StreaksStatsScreenState extends State<StreaksStatsScreen> {
             testSeconds += r.timeSpentSeconds;
             testQuestions += r.totalQuestions;
           }
-          final avgTimeLabel =
-              testQuestions == 0 ? '0 sec' : '${(testSeconds / testQuestions).round()} sec';
+          final avgTimeLabel = testQuestions == 0
+              ? '0 sec'
+              : '${(testSeconds / testQuestions).round()} sec';
 
           TestCategory? categoryOf(String testId) {
             for (final t in appState.allTests) {
@@ -265,7 +266,8 @@ class _StreaksStatsScreenState extends State<StreaksStatsScreen> {
                             child: Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: AppColors.primary.withValues(alpha: 0.08),
+                                color:
+                                    AppColors.primary.withValues(alpha: 0.08),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Column(
@@ -335,8 +337,8 @@ class _StreaksStatsScreenState extends State<StreaksStatsScreen> {
                             child: LinearProgressIndicator(
                               value: milestonePct == 0 ? 0.04 : milestonePct,
                               minHeight: 10,
-                              backgroundColor: AppColors.amber
-                                  .withValues(alpha: 0.16),
+                              backgroundColor:
+                                  AppColors.amber.withValues(alpha: 0.16),
                               valueColor: const AlwaysStoppedAnimation<Color>(
                                   AppColors.amber),
                             ),
@@ -374,7 +376,8 @@ class _StreaksStatsScreenState extends State<StreaksStatsScreen> {
                     'Never miss your streak',
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
-                  subtitle: const Text('Add a widget on the home screen'),
+                  subtitle:
+                      const Text('Guide: add a widget on the home screen'),
                   trailing: const Icon(Icons.arrow_forward_rounded),
                   onTap: () => _showAddWidgetGuide(context),
                 ),
@@ -458,8 +461,7 @@ class _StreaksStatsScreenState extends State<StreaksStatsScreen> {
                                         fontWeight: isToday
                                             ? FontWeight.w800
                                             : FontWeight.w500,
-                                        color:
-                                            isToday ? Colors.white : null,
+                                        color: isToday ? Colors.white : null,
                                       ),
                                     ),
                             ),
@@ -537,7 +539,7 @@ class _StreaksStatsScreenState extends State<StreaksStatsScreen> {
                         children: [
                           Expanded(
                             child: _StatTile(
-                              label: 'VIDEOS WATCH TIME',
+                              label: 'VIDEOS WATCH TIME (OVERALL)',
                               value: watchLabel,
                             ),
                           ),
@@ -568,7 +570,7 @@ class _StreaksStatsScreenState extends State<StreaksStatsScreen> {
                           ),
                           Expanded(
                             child: _StatTile(
-                              label: 'AVG. TIME',
+                              label: 'AVG. TIME (OVERALL)',
                               value: avgTimeLabel,
                               valueColor: AppColors.primary,
                             ),
@@ -581,8 +583,7 @@ class _StreaksStatsScreenState extends State<StreaksStatsScreen> {
                           Expanded(
                             child: _StatTile(
                               label: 'OVERALL TEST PERFORMANCE',
-                              value:
-                                  '${overallTestPct.toStringAsFixed(0)}%',
+                              value: '${overallTestPct.toStringAsFixed(0)}%',
                               valueColor: AppColors.primary,
                             ),
                           ),

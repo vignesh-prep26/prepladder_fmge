@@ -139,7 +139,8 @@ class _VideoImportDialogState extends State<_VideoImportDialog> {
   Future<void> _addCloudUrl() async {
     final url = _urlController.text.trim();
     if (url.isEmpty) {
-      setState(() => _statusMessage = 'Paste a video URL or Supabase link first.');
+      setState(
+          () => _statusMessage = 'Paste a video URL or Supabase link first.');
       return;
     }
     setState(() {
@@ -282,7 +283,8 @@ class _VideoImportDialogState extends State<_VideoImportDialog> {
                 enabled: !_busy,
                 decoration: const InputDecoration(
                   labelText: 'Video Stream / Supabase URL',
-                  hintText: 'https://vmmyjyurfjwsrcjaoosx.supabase.co/storage/v1/...',
+                  hintText:
+                      'https://vmmyjyurfjwsrcjaoosx.supabase.co/storage/v1/...',
                 ),
               ),
               const SizedBox(height: 10),
@@ -322,7 +324,7 @@ class _VideoImportDialogState extends State<_VideoImportDialog> {
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: _busy ? null : () => Navigator.of(context).pop(),
           child: const Text('Done'),
         ),
       ],

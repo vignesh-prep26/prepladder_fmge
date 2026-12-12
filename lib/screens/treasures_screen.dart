@@ -94,7 +94,15 @@ class _TreasuresScreenState extends State<TreasuresScreen> {
               child: const Text('Cancel'),
             ),
             FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
+              onPressed: () {
+                if (titleCtrl.text.trim().isEmpty) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    const SnackBar(content: Text('Enter a title first.')),
+                  );
+                  return;
+                }
+                Navigator.of(ctx).pop(true);
+              },
               child: const Text('Save Treasure'),
             ),
           ],
@@ -112,9 +120,8 @@ class _TreasuresScreenState extends State<TreasuresScreen> {
         subjectId: subjectId,
         title: titleCtrl.text.trim(),
         points: pts.isEmpty ? ['High-yield revision summary'] : pts,
-        mnemonic: mnemonicCtrl.text.trim().isEmpty
-            ? null
-            : mnemonicCtrl.text.trim(),
+        mnemonic:
+            mnemonicCtrl.text.trim().isEmpty ? null : mnemonicCtrl.text.trim(),
       );
     }
   }
@@ -166,75 +173,84 @@ class _TreasuresScreenState extends State<TreasuresScreen> {
                     ],
                   ),
                   const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  ChoiceChip(
-                    avatar: const Icon(Icons.view_list_rounded, size: 16),
-                    label: const Text('List'),
-                    selected: _modeIndex == 0,
-                    onSelected: (_) => setState(() => _modeIndex = 0),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ChoiceChip(
+                        avatar: const Icon(Icons.view_list_rounded, size: 16),
+                        label: const Text('List'),
+                        selected: _modeIndex == 0,
+                        onSelected: (_) => setState(() => _modeIndex = 0),
+                      ),
+                      ChoiceChip(
+                        avatar: const Icon(Icons.bolt_rounded, size: 16),
+                        label: Text('SPARK (${appState.sparkDueCount})'),
+                        selected: _modeIndex == 1,
+                        onSelected: (_) => setState(() {
+                          _modeIndex = 1;
+                          _flashIndex = 0;
+                          _flashRevealed = false;
+                        }),
+                      ),
+                      ChoiceChip(
+                        avatar: const Icon(Icons.hub_rounded, size: 16),
+                        label: const Text('Integrated'),
+                        selected: _modeIndex == 2,
+                        onSelected: (_) => setState(() => _modeIndex = 2),
+                      ),
+                    ],
                   ),
-                  ChoiceChip(
-                    avatar: const Icon(Icons.bolt_rounded, size: 16),
-                    label: Text('SPARK (${appState.sparkDueCount})'),
-                    selected: _modeIndex == 1,
-                    onSelected: (_) => setState(() {
-                      _modeIndex = 1;
-                      _flashIndex = 0;
-                      _flashRevealed = false;
-                    }),
-                  ),
-                  ChoiceChip(
-                    avatar: const Icon(Icons.hub_rounded, size: 16),
-                    label: const Text('Integrated'),
-                    selected: _modeIndex == 2,
-                    onSelected: (_) => setState(() => _modeIndex = 2),
+                  const SizedBox(height: 10),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        ChoiceChip(
+                          label: const Text('All Subjects'),
+                          selected: _subjectFilter == null,
+                          onSelected: (_) =>
+                              setState(() => _subjectFilter = null),
+                        ),
+                        const SizedBox(width: 6),
+                        ...appState.subjects.map(
+                          (s) => Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: ChoiceChip(
+                              label: Text(s.shortName),
+                              selected: _subjectFilter == s.id,
+                              onSelected: (_) =>
+                                  setState(() => _subjectFilter = s.id),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    ChoiceChip(
-                      label: const Text('All Subjects'),
-                      selected: _subjectFilter == null,
-                      onSelected: (_) => setState(() => _subjectFilter = null),
-                    ),
-                    const SizedBox(width: 6),
-                    ...appState.subjects.map(
-                      (s) => Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: ChoiceChip(
-                          label: Text(s.shortName),
-                          selected: _subjectFilter == s.id,
-                          onSelected: (_) =>
-                              setState(() => _subjectFilter = s.id),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: _modeIndex == 2
-              ? _buildIntegratedView(context, appState)
-              : items.isEmpty
-                  ? const Center(child: Text('No Treasures match your filter.'))
-                  : (_modeIndex == 1
-                      ? _buildFlashcardView(context, appState, items)
-                      : ListView.builder(
-                          padding: const EdgeInsets.all(16),
-                          itemCount: items.length,
-                          itemBuilder: (ctx, idx) =>
-                              _buildTreasureCard(context, appState, items[idx]),
-                        )),
+            ),
+            Expanded(
+              child: _modeIndex == 2
+                  ? _buildIntegratedView(context, appState)
+                  : items.isEmpty
+                      ? const Center(
+                          child: Text('No Treasures match your filter.'))
+                      : (_modeIndex == 1
+                          ? _buildFlashcardView(
+                              context,
+                              appState,
+                              items
+                                  .where((t) => appState.isSparkDue(t.id))
+                                  .toList()
+                                ..sort((a, b) => a.title.compareTo(b.title)),
+                            )
+                          : ListView.builder(
+                              padding: const EdgeInsets.all(16),
+                              itemCount: items.length,
+                              itemBuilder: (ctx, idx) => _buildTreasureCard(
+                                  context, appState, items[idx]),
+                            )),
             ),
           ],
         );
@@ -247,6 +263,17 @@ class _TreasuresScreenState extends State<TreasuresScreen> {
     AppState appState,
     List<TreasureCard> items,
   ) {
+    if (items.isEmpty) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(32),
+          child: Text(
+            'No SPARK cards due right now.\nCome back tomorrow or browse the List tab.',
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+    }
     final safeIdx = _flashIndex % items.length;
     final card = items[safeIdx];
     final subject = FmgeSeedData.subjectById(card.subjectId);
@@ -279,7 +306,8 @@ class _TreasuresScreenState extends State<TreasuresScreen> {
                 spacing: 8,
                 runSpacing: 6,
                 children: [
-                  Text('SPARK • ${safeIdx + 1} / ${items.length} • ${subject.name}'),
+                  Text(
+                      'SPARK • ${safeIdx + 1} / ${items.length} • ${subject.name}'),
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
@@ -408,8 +436,7 @@ class _TreasuresScreenState extends State<TreasuresScreen> {
                 children: [
                   OutlinedButton(
                     onPressed: () => setState(() {
-                      _flashIndex =
-                          (safeIdx - 1 + items.length) % items.length;
+                      _flashIndex = (safeIdx - 1 + items.length) % items.length;
                       _flashRevealed = false;
                     }),
                     child: const Text('Previous'),

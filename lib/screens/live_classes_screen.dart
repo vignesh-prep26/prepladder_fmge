@@ -32,10 +32,9 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
   Widget build(BuildContext context) {
     final appState = widget.appState;
     final sessions = appState.activeEditionLiveSessions;
-    final daySessions = sessions
-        .where((s) => s.dayNumber == _selectedDay)
-        .toList();
-    final visibleSessions = daySessions.isEmpty ? sessions : daySessions;
+    final daySessions =
+        sessions.where((s) => s.dayNumber == _selectedDay).toList();
+    final visibleSessions = daySessions;
     final batchLabel = sessions.isNotEmpty
         ? sessions.first.batchName
         : '${appState.selectedEdition.title} Live Batch';
@@ -45,13 +44,12 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
     final monday = today.subtract(Duration(days: now.weekday - 1));
     final weekDates = List.generate(7, (i) => monday.add(Duration(days: i)));
 
-    final watchedCount =
-        appState.allLectures.where((v) => appState.isVideoCompleted(v.id)).length;
+    final watchedCount = appState.allLectures
+        .where((v) => appState.isVideoCompleted(v.id))
+        .length;
     final batchDay = sessions.isEmpty
         ? 1
-        : sessions
-            .map((s) => s.dayNumber)
-            .reduce((a, b) => a > b ? a : b);
+        : sessions.map((s) => s.dayNumber).reduce((a, b) => a > b ? a : b);
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -70,27 +68,45 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
                     fontWeight: FontWeight.w800,
                   ),
             ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    batchLabel,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
+            InkWell(
+              borderRadius: BorderRadius.circular(999),
+              onTap: () => showDialog<void>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: Text(batchLabel),
+                  content: Text(
+                      '${sessions.length} sessions • Day $batchDay • ${appState.daysRemainingForExam} days to exam'),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      child: const Text('Got it'),
                     ),
-                  ),
-                  const SizedBox(width: 4),
-                  const Icon(Icons.chevron_right_rounded,
-                      size: 16, color: AppColors.primary),
-                ],
+                  ],
+                ),
+              ),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      batchLabel,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.chevron_right_rounded,
+                        size: 16, color: AppColors.primary),
+                  ],
+                ),
               ),
             ),
           ],
@@ -190,15 +206,35 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
               style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
             ),
             trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'Join scheduled live classes or open recorded subject lectures directly below.',
+            onTap: () => showModalBottomSheet<void>(
+              context: context,
+              showDragHandle: true,
+              builder: (ctx) => SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('How Live Classes work',
+                          style: TextStyle(
+                              fontWeight: FontWeight.w800, fontSize: 17)),
+                      const SizedBox(height: 10),
+                      const Text(
+                          '1. Pick a day in the week strip to see that day\'s sessions.\n2. Tap Open Session to watch the recorded lectures for that subject.\n3. Completed lectures count toward Session Watched.'),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          onPressed: () => Navigator.of(ctx).pop(),
+                          child: const Text('Got it'),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              );
-            },
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 16),
@@ -253,11 +289,22 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
         ),
         const SizedBox(height: 18),
 
-        const Text(
-          "Today's Schedule",
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+        Text(
+          _selectedDay == now.day
+              ? "Today's Schedule"
+              : 'Schedule — ${DateFormat('MMMM').format(now)} $_selectedDay',
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
         ),
         const SizedBox(height: 10),
+        if (visibleSessions.isEmpty)
+          const Card(
+            child: ListTile(
+              leading: Icon(Icons.event_busy_rounded),
+              title: Text('No sessions this day'),
+              subtitle:
+                  Text('Pick another day, or revise with the Daily Quiz.'),
+            ),
+          ),
         ...visibleSessions.map((session) {
           final subject = FmgeSeedData.subjectById(session.subjectId);
           return Padding(
@@ -334,13 +381,14 @@ class _LiveClassesScreenState extends State<LiveClassesScreen> {
                               builder: (_) => SubjectLecturesScreen(
                                 appState: widget.appState,
                                 subject: subject,
+                                editionFilter: appState.selectedEdition,
                               ),
                             ),
                           );
                         },
-                        icon: const Icon(Icons.video_camera_front_rounded,
-                            size: 18),
-                        label: const Text('Open Session'),
+                        icon:
+                            const Icon(Icons.ondemand_video_rounded, size: 18),
+                        label: const Text('Watch Lectures'),
                       ),
                     ),
                   ],

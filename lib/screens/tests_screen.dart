@@ -10,6 +10,7 @@ import '../theme/app_theme.dart';
 import '../widgets/edition_selector_bar.dart';
 import '../widgets/medical_image_viewer.dart';
 import '../widgets/prep_ui.dart';
+import 'more_features_screen.dart';
 import 'quiz_session_screen.dart';
 
 class TestsScreen extends StatefulWidget {
@@ -55,10 +56,11 @@ class _TestsScreenState extends State<TestsScreen> {
       TestCategory.subject,
     ];
 
-    const yearMocks = [
-      (year: 'Year 2026', count: '27 tests'),
-      (year: 'Year 2025', count: '24 tests'),
-      (year: 'Year 2024', count: '16 tests'),
+    final pyqCount = appState.allQuestions.where((q) => q.isPyq).length;
+    final yearMocks = [
+      (year: 'Year 2026', count: '$pyqCount PYQs • subject-wise'),
+      (year: 'Year 2025', count: '$pyqCount PYQs • subject-wise'),
+      (year: 'Year 2024', count: '$pyqCount PYQs • subject-wise'),
     ];
 
     return ListView(
@@ -102,9 +104,8 @@ class _TestsScreenState extends State<TestsScreen> {
                         height: 2.5,
                         width: 30,
                         decoration: BoxDecoration(
-                          color: selected
-                              ? AppColors.primary
-                              : Colors.transparent,
+                          color:
+                              selected ? AppColors.primary : Colors.transparent,
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),
@@ -151,7 +152,8 @@ class _TestsScreenState extends State<TestsScreen> {
           const Card(
             child: Padding(
               padding: EdgeInsets.all(16),
-              child: Text('No tests in this category for the selected edition yet.'),
+              child: Text(
+                  'No tests in this category for the selected edition yet.'),
             ),
           ),
         ...visibleTests.map((test) {
@@ -165,8 +167,8 @@ class _TestsScreenState extends State<TestsScreen> {
               return;
             }
             final qs = test.questionIds
-                .map((id) =>
-                    appState.allQuestions.firstWhere((q) => q.id == id))
+                .map(
+                    (id) => appState.allQuestions.firstWhere((q) => q.id == id))
                 .toList();
             Navigator.of(context).push(
               MaterialPageRoute<void>(
@@ -184,7 +186,7 @@ class _TestsScreenState extends State<TestsScreen> {
             child: Card(
               child: InkWell(
                 borderRadius: BorderRadius.circular(12),
-                onTap: startTest,
+                onTap: comingSoon ? null : startTest,
                 child: Padding(
                   padding: const EdgeInsets.all(14),
                   child: Row(
@@ -256,7 +258,7 @@ class _TestsScreenState extends State<TestsScreen> {
                           child: const Text('Start'),
                         )
                       else
-                        const Icon(Icons.chevron_right_rounded),
+                        const Icon(Icons.hourglass_empty_rounded),
                     ],
                   ),
                 ),
@@ -291,16 +293,9 @@ class _TestsScreenState extends State<TestsScreen> {
                     subtitle: Text(ym.count),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () {
-                      final pyqs = appState.allQuestions
-                          .where((q) => q.isPyq)
-                          .toList();
                       Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                          builder: (_) => QuizSessionScreen(
-                            appState: appState,
-                            title: '${ym.year} FMGE Mock Archive',
-                            questions: pyqs,
-                          ),
+                          builder: (_) => PyqScreen(appState: appState),
                         ),
                       );
                     },
@@ -350,22 +345,70 @@ class _TestsScreenState extends State<TestsScreen> {
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () {
-                    final test = appState.allTests.firstWhere(
-                      (t) => t.id == r.testId,
-                      orElse: () => appState.allTests.first,
-                    );
-                    final qs = test.questionIds
-                        .map((id) => appState.allQuestions
-                            .firstWhere((q) => q.id == id))
+                    final answered = r.answers.entries
+                        .map((e) => appState.allQuestions
+                            .where((q) => q.id == e.key)
+                            .firstOrNull)
+                        .whereType<McqQuestion>()
                         .toList();
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => QuizSessionScreen(
-                          appState: appState,
-                          title: 'Review: ${r.testTitle}',
-                          questions: qs,
-                          examMode: false,
+                    showDialog<void>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: Text('Review: ${r.testTitle}'),
+                        content: SizedBox(
+                          width: 480,
+                          child: SingleChildScrollView(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                    'Score ${r.correctCount}/${r.totalQuestions} • Wrong ${r.wrongCount} • Skipped ${r.skippedCount}'),
+                                const SizedBox(height: 12),
+                                if (answered.isEmpty)
+                                  const Text(
+                                      'No saved answers for this attempt.')
+                                else
+                                  ...answered.map((q) {
+                                    final picked = r.answers[q.id];
+                                    final correct = picked == q.correctIndex;
+                                    return ListTile(
+                                      contentPadding: EdgeInsets.zero,
+                                      leading: Icon(
+                                        correct
+                                            ? Icons.check_circle_rounded
+                                            : Icons.cancel_rounded,
+                                        color: correct
+                                            ? AppColors.emerald
+                                            : AppColors.coral,
+                                      ),
+                                      title: Text(q.topic),
+                                      subtitle: Text(
+                                          'Your answer: ${picked != null && picked < q.options.length ? q.options[picked] : '—'}\nCorrect: ${q.options[q.correctIndex]}'),
+                                      onTap: () {
+                                        Navigator.of(ctx).pop();
+                                        Navigator.of(context).push(
+                                          MaterialPageRoute<void>(
+                                            builder: (_) => QuizSessionScreen(
+                                              appState: appState,
+                                              title: q.topic,
+                                              questions: [q],
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    );
+                                  }),
+                              ],
+                            ),
+                          ),
                         ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(),
+                            child: const Text('Close'),
+                          ),
+                        ],
                       ),
                     );
                   },
@@ -453,8 +496,7 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
       wrongCount: wrong,
       skippedCount: skipped,
       totalQuestions: widget.questions.length,
-      timeSpentSeconds:
-          (widget.test.durationMinutes * 60) - _remainingSeconds,
+      timeSpentSeconds: (widget.test.durationMinutes * 60) - _remainingSeconds,
       completedAt: DateTime.now(),
       answers: Map.from(_answers),
     );
@@ -525,7 +567,8 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
                 final isMark = _markedForReview.contains(item.id);
                 final isCurr = idx == _index;
 
-                Color bg = Theme.of(context).colorScheme.surfaceContainerHighest;
+                Color bg =
+                    Theme.of(context).colorScheme.surfaceContainerHighest;
                 if (isMark) {
                   bg = AppColors.amber.withValues(alpha: 0.35);
                 } else if (isAns) {
@@ -544,9 +587,8 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
                         color: bg,
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                          color: isCurr
-                              ? AppColors.primary
-                              : Colors.transparent,
+                          color:
+                              isCurr ? AppColors.primary : Colors.transparent,
                           width: 2,
                         ),
                       ),
@@ -816,7 +858,8 @@ class _ModePill extends StatelessWidget {
               ? AppColors.primary.withValues(alpha: 0.10)
               : Colors.transparent,
           border: Border.all(
-            color: selected ? AppColors.primary : Theme.of(context).dividerColor,
+            color:
+                selected ? AppColors.primary : Theme.of(context).dividerColor,
             width: selected ? 1.3 : 1,
           ),
         ),

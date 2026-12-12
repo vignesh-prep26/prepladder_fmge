@@ -6,6 +6,7 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/medical_image_viewer.dart';
 import 'quiz_session_screen.dart';
+import 'treasures_screen.dart';
 
 /// Combines three core modules identified in the PrepLadder 3.8.3-p APK:
 /// Image Bank (a2025.image_bank), Exam Blueprint / LRR (BlueprintActivity & LRRActivity),
@@ -26,6 +27,13 @@ class ImageBankPrepAiScreen extends StatefulWidget {
 
 class _ImageBankPrepAiScreenState extends State<ImageBankPrepAiScreen> {
   String _prepAiQuery = '';
+  final TextEditingController _prepAiController = TextEditingController();
+
+  @override
+  void dispose() {
+    _prepAiController.dispose();
+    super.dispose();
+  }
 
   static const _quickPrompts = [
     'Hyperkalemia',
@@ -46,7 +54,9 @@ class _ImageBankPrepAiScreenState extends State<ImageBankPrepAiScreen> {
           bottom: const TabBar(
             tabs: [
               Tab(icon: Icon(Icons.photo_library_rounded), text: 'Image Bank'),
-              Tab(icon: Icon(Icons.table_chart_rounded), text: 'Blueprint & LRR'),
+              Tab(
+                  icon: Icon(Icons.table_chart_rounded),
+                  text: 'Blueprint & LRR'),
               Tab(icon: Icon(Icons.psychology_rounded), text: 'PrepAI Helper'),
             ],
           ),
@@ -372,8 +382,10 @@ class _ImageBankPrepAiScreenState extends State<ImageBankPrepAiScreen> {
                 ),
                 const SizedBox(height: 10),
                 TextField(
+                  controller: _prepAiController,
                   decoration: const InputDecoration(
-                    hintText: 'Ask e.g. hyperkalemia, brachial plexus, pterion...',
+                    hintText:
+                        'Ask e.g. hyperkalemia, brachial plexus, pterion...',
                     prefixIcon: Icon(Icons.psychology_alt_rounded),
                   ),
                   onChanged: (v) => setState(() => _prepAiQuery = v),
@@ -385,7 +397,10 @@ class _ImageBankPrepAiScreenState extends State<ImageBankPrepAiScreen> {
                   children: _quickPrompts.map((prompt) {
                     return ActionChip(
                       label: Text(prompt),
-                      onPressed: () => setState(() => _prepAiQuery = prompt),
+                      onPressed: () => setState(() {
+                        _prepAiQuery = prompt;
+                        _prepAiController.text = prompt;
+                      }),
                     );
                   }).toList(),
                 ),
@@ -407,6 +422,17 @@ class _ImageBankPrepAiScreenState extends State<ImageBankPrepAiScreen> {
                 title: Text(e.title,
                     style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text(e.clinicalCorrelation),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => Scaffold(
+                      appBar:
+                          AppBar(title: const Text('Integrated Essentials')),
+                      body: TreasuresScreen(
+                          appState: widget.appState, initialModeIndex: 2),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -424,6 +450,15 @@ class _ImageBankPrepAiScreenState extends State<ImageBankPrepAiScreen> {
                 title: Text(t.title,
                     style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text(t.mnemonic ?? t.summaryPoints.firstOrNull ?? ''),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => Scaffold(
+                      appBar: AppBar(title: const Text('Treasures')),
+                      body: TreasuresScreen(appState: widget.appState),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),

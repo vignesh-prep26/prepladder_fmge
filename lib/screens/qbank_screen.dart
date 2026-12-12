@@ -6,6 +6,7 @@ import '../theme/app_theme.dart';
 import '../widgets/edition_selector_bar.dart';
 import 'bookmarks_analytics_screen.dart';
 import 'image_bank_prepai_screen.dart';
+import 'more_features_screen.dart';
 import 'quiz_session_screen.dart';
 import 'streaks_stats_screen.dart';
 import 'treasures_screen.dart';
@@ -87,12 +88,6 @@ class _QBankScreenState extends State<QBankScreen> {
   Widget build(BuildContext context) {
     final appState = widget.appState;
     final matching = _buildFilteredQuestions(appState);
-    final editionPool = appState.activeEditionQuestions;
-    final pyqQs = (editionPool.where((q) => q.isPyq).isNotEmpty
-            ? editionPool
-            : appState.allQuestions)
-        .where((q) => q.isPyq)
-        .toList();
     final qText = _searchQuery.trim().toLowerCase();
 
     return ListView(
@@ -104,7 +99,7 @@ class _QBankScreenState extends State<QBankScreen> {
         // Search Bar (#10/#12)
         TextField(
           decoration: InputDecoration(
-            hintText: 'Search for Videos, QBank & more',
+            hintText: 'Search QBank subjects, topics & MCQs',
             prefixIcon: const Icon(Icons.search_rounded),
           ),
           onChanged: (v) => setState(() => _searchQuery = v),
@@ -132,7 +127,11 @@ class _QBankScreenState extends State<QBankScreen> {
                 icon: Icons.bolt_rounded,
                 label: 'Compete',
                 color: AppColors.violet,
-                onTap: () => _launchQuiz(pyqQs, 'Compete • Live MCQ Battle'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => CompeteScreen(appState: appState),
+                  ),
+                ),
               ),
             ),
           ],
@@ -147,7 +146,11 @@ class _QBankScreenState extends State<QBankScreen> {
                 icon: Icons.history_edu_rounded,
                 label: "PYQ's",
                 color: AppColors.amber,
-                onTap: () => _launchQuiz(pyqQs, 'FMGE PYQ Mega Bank'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => PyqScreen(appState: appState),
+                  ),
+                ),
               ),
             ),
             const SizedBox(width: 8),
@@ -159,7 +162,8 @@ class _QBankScreenState extends State<QBankScreen> {
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => Scaffold(
-                      appBar: AppBar(title: const Text('Bookmarks & Error File')),
+                      appBar:
+                          AppBar(title: const Text('Bookmarks & Error File')),
                       body: BookmarksAnalyticsScreen(appState: appState),
                     ),
                   ),
@@ -172,7 +176,11 @@ class _QBankScreenState extends State<QBankScreen> {
                 icon: Icons.tune_rounded,
                 label: 'Custom Module',
                 color: AppColors.primary,
-                onTap: () => _launchQuiz(matching, 'Custom FMGE Module'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => CustomModuleScreen(appState: appState),
+                  ),
+                ),
               ),
             ),
           ],
@@ -237,9 +245,10 @@ class _QBankScreenState extends State<QBankScreen> {
                     Expanded(
                       child: Text(
                         'Custom QBank Module Builder',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
+                        style:
+                            Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
                       ),
                     ),
                     Chip(label: Text('${matching.length} MCQs matched')),
@@ -295,7 +304,8 @@ class _QBankScreenState extends State<QBankScreen> {
                 const SizedBox(height: 12),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Exam Mode (Hide explanations until submit)'),
+                  title:
+                      const Text('Exam Mode (Hide explanations until submit)'),
                   subtitle: Text(
                     _examMode
                         ? 'Answers revealed at the end of module'
@@ -313,8 +323,9 @@ class _QBankScreenState extends State<QBankScreen> {
                       label: Text(_selectedSubjects.isEmpty
                           ? 'All 19 Subjects Selected'
                           : 'Clear Subject Filter (${_selectedSubjects.length})'),
-                      onPressed: () =>
-                          setState(() => _selectedSubjects.clear()),
+                      onPressed: _selectedSubjects.isEmpty
+                          ? null
+                          : () => setState(() => _selectedSubjects.clear()),
                     ),
                     ...appState.subjects.map((s) {
                       final selected = _selectedSubjects.contains(s.id);
@@ -429,7 +440,15 @@ class _QBankScreenState extends State<QBankScreen> {
                         ),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: qs.isEmpty
-                            ? null
+                            ? () {
+                                setState(() => _includeAllEditions = true);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                        'No MCQs in this edition — showing all versions.'),
+                                  ),
+                                );
+                              }
                             : () => _launchQuiz(qs, '${subject.name} QBank'),
                       ),
                     ),
@@ -488,10 +507,7 @@ class _QBankScreenState extends State<QBankScreen> {
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) => ImageBankPrepAiScreen(
-                  appState: appState,
-                  initialTabIndex: 1,
-                ),
+                builder: (_) => BlueprintScreen(appState: appState),
               ),
             ),
           ),
@@ -511,12 +527,9 @@ class _QBankScreenState extends State<QBankScreen> {
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) => Scaffold(
-                  appBar: AppBar(title: const Text('SPARK & Treasures XI')),
-                  body: TreasuresScreen(
-                    appState: appState,
-                    initialModeIndex: 1,
-                  ),
+                builder: (_) => ImageBankPrepAiScreen(
+                  appState: appState,
+                  initialTabIndex: 1,
                 ),
               ),
             ),

@@ -10,6 +10,7 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/update_dialog.dart';
 import 'quiz_session_screen.dart';
+import 'treasures_screen.dart';
 import 'video_player_screen.dart';
 
 class BookmarksAnalyticsScreen extends StatelessWidget {
@@ -81,7 +82,8 @@ class BookmarksAnalyticsScreen extends StatelessWidget {
             _MetricCard(
               title: 'Lectures Completed',
               value: '$completedVideos',
-              subtitle: '${appState.playableLectures.length} local videos added',
+              subtitle:
+                  '${appState.playableLectures.length} local videos added',
               color: AppColors.primary,
               icon: Icons.ondemand_video_rounded,
             ),
@@ -122,24 +124,44 @@ class BookmarksAnalyticsScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-                FilledButton.icon(
-                  onPressed: appState.errorFileQuestions.isEmpty
-                      ? null
-                      : () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => QuizSessionScreen(
-                                appState: appState,
-                                title: 'Error File Review',
-                                questions: appState.errorFileQuestions,
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: appState.errorFileQuestions.isEmpty
+                          ? null
+                          : () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => QuizSessionScreen(
+                                    appState: appState,
+                                    title: 'Error File Review',
+                                    questions: appState.errorFileQuestions,
+                                  ),
+                                ),
                               ),
-                            ),
+                      icon: const Icon(Icons.bug_report_rounded, size: 18),
+                      label: Text(
+                        appState.errorFileQuestions.isEmpty
+                            ? 'Error File Clean'
+                            : 'Review Error File (${appState.errorFileQuestions.length})',
+                      ),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => Scaffold(
+                            appBar:
+                                AppBar(title: const Text('SPARK Flashcards')),
+                            body: TreasuresScreen(
+                                appState: appState, initialModeIndex: 1),
                           ),
-                  icon: const Icon(Icons.bug_report_rounded, size: 18),
-                  label: Text(
-                    appState.errorFileQuestions.isEmpty
-                        ? 'Error File Clean'
-                        : 'Review Error File (${appState.errorFileQuestions.length})',
-                  ),
+                        ),
+                      ),
+                      icon: const Icon(Icons.style_rounded, size: 18),
+                      label: Text('SPARK (${appState.sparkDueCount} due)'),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -332,6 +354,15 @@ class BookmarksAnalyticsScreen extends StatelessWidget {
                     icon: const Icon(Icons.bookmark_remove_rounded),
                     onPressed: () => appState.toggleMcqBookmark(q.id),
                   ),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => QuizSessionScreen(
+                        appState: appState,
+                        title: q.topic,
+                        questions: [q],
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -372,6 +403,7 @@ class BookmarksAnalyticsScreen extends StatelessWidget {
                         builder: (_) => VideoPlayerScreen(
                           appState: appState,
                           lecture: lecture,
+                          initialPositionSeconds: bm.timestampSeconds,
                         ),
                       ),
                     );
@@ -407,6 +439,14 @@ class BookmarksAnalyticsScreen extends StatelessWidget {
                   trailing: IconButton(
                     icon: const Icon(Icons.bookmark_remove_rounded),
                     onPressed: () => appState.toggleTreasureBookmark(t.id),
+                  ),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => Scaffold(
+                        appBar: AppBar(title: const Text('Treasures')),
+                        body: TreasuresScreen(appState: appState),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -465,6 +505,14 @@ class BookmarksAnalyticsScreen extends StatelessWidget {
                     }
                   },
                 ),
+                onTap: () {
+                  const goals = [25, 50, 100, 150];
+                  final next = goals.firstWhere(
+                    (g) => g > appState.dailyMcqGoal,
+                    orElse: () => goals.first,
+                  );
+                  appState.updateExamSettings(dailyGoal: next);
+                },
               ),
               const Divider(height: 1),
               ListTile(
@@ -492,6 +540,7 @@ class BookmarksAnalyticsScreen extends StatelessWidget {
                   onPressed: () => _checkForUpdateNow(context),
                   child: const Text('Check'),
                 ),
+                onTap: () => _checkForUpdateNow(context),
               ),
             ],
           ),
@@ -570,13 +619,15 @@ class BookmarksAnalyticsScreen extends StatelessWidget {
                     ),
                     OutlinedButton.icon(
                       onPressed: () async {
-                        final health = await SupabaseSyncService().checkHealth();
+                        final health =
+                            await SupabaseSyncService().checkHealth();
                         if (!context.mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(content: Text(health.message)),
                         );
                       },
-                      icon: const Icon(Icons.health_and_safety_rounded, size: 18),
+                      icon:
+                          const Icon(Icons.health_and_safety_rounded, size: 18),
                       label: const Text('Test'),
                     ),
                     OutlinedButton.icon(
@@ -626,7 +677,8 @@ class BookmarksAnalyticsScreen extends StatelessWidget {
         const SizedBox(height: 16),
         Card(
           child: ListTile(
-            leading: const Icon(Icons.restart_alt_rounded, color: AppColors.coral),
+            leading:
+                const Icon(Icons.restart_alt_rounded, color: AppColors.coral),
             title: const Text('Reset Study Progress'),
             subtitle: const Text(
               'Clears solved MCQs, test scores, and completed video ticks (keeps imported videos)',
@@ -661,8 +713,7 @@ class BookmarksAnalyticsScreen extends StatelessWidget {
   }
 
   Future<void> _editUpdateUrl(BuildContext context) async {
-    final controller =
-        TextEditingController(text: appState.updateManifestUrl);
+    final controller = TextEditingController(text: appState.updateManifestUrl);
     final saved = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(

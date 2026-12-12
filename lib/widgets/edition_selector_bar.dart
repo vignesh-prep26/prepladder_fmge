@@ -28,7 +28,8 @@ class EditionSelectorBar extends StatelessWidget {
               .lecturesForEdition(ed)
               .where((v) => v.hasPlayableSource)
               .length;
-          final subtitle = playableCount > 0 ? '$playableCount videos' : 'Upload videos';
+          final subtitle =
+              playableCount > 0 ? '$playableCount videos' : '0 videos';
 
           return Padding(
             padding: const EdgeInsets.only(right: 8),
@@ -86,9 +87,10 @@ class EditionSelectorBar extends StatelessWidget {
                         if (!compact)
                           Text(
                             subtitle,
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  fontSize: 10.5,
-                                ),
+                            style:
+                                Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      fontSize: 10.5,
+                                    ),
                           ),
                       ],
                     ),

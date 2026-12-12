@@ -16,10 +16,12 @@ class VideoPlayerScreen extends StatefulWidget {
     super.key,
     required this.appState,
     required this.lecture,
+    this.initialPositionSeconds,
   });
 
   final AppState appState;
   final VideoLecture lecture;
+  final int? initialPositionSeconds;
 
   @override
   State<VideoPlayerScreen> createState() => _VideoPlayerScreenState();
@@ -76,7 +78,16 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   }
 
   Future<void> _openCurrentLecture() async {
-    if (!_currentLecture.hasPlayableSource) return;
+    if (!_currentLecture.hasPlayableSource) {
+      if (_isPlaying) await _handle.playOrPause();
+      if (mounted) {
+        setState(() {
+          _position = Duration.zero;
+          _duration = Duration.zero;
+        });
+      }
+      return;
+    }
     if (_currentLecture.sourceType == VideoSourceType.network &&
         widget.appState.missingKeyFor(_currentLecture)) {
       if (mounted) {
@@ -90,7 +101,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       widget.appState.playableUrl(_currentLecture),
       isAsset: _currentLecture.sourceType == VideoSourceType.asset,
     );
-    final savedSec = widget.appState.progressSecondsForVideo(_currentLecture.id);
+    final savedSec = widget.initialPositionSeconds ??
+        widget.appState.progressSecondsForVideo(_currentLecture.id);
     if (savedSec > 2) {
       await Future<void>.delayed(const Duration(milliseconds: 350));
       await _handle.seek(Duration(seconds: savedSec));
@@ -99,8 +111,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
 
   @override
   void dispose() {
-    widget.appState
-        .saveVideoProgress(_currentLecture.id, _position.inSeconds);
+    widget.appState.saveVideoProgress(_currentLecture.id, _position.inSeconds);
     _posSub?.cancel();
     _durSub?.cancel();
     _playSub?.cancel();
@@ -184,8 +195,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     return ListenableBuilder(
       listenable: widget.appState,
       builder: (context, _) {
-        final completed =
-            widget.appState.isVideoCompleted(_currentLecture.id);
+        final completed = widget.appState.isVideoCompleted(_currentLecture.id);
 
         return KeyboardListener(
           focusNode: _keyboardFocusNode,
@@ -206,8 +216,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
               title: Text(_currentLecture.title),
               actions: [
                 TextButton.icon(
-                  onPressed: () => widget.appState
-                      .toggleVideoCompleted(_currentLecture.id),
+                  onPressed: () =>
+                      widget.appState.toggleVideoCompleted(_currentLecture.id),
                   icon: Icon(
                     completed
                         ? Icons.check_circle_rounded
@@ -319,15 +329,21 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                   children: [
                     IconButton(
                       tooltip: 'Rewind 10s',
-                      onPressed: () {
-                        final target = _position - const Duration(seconds: 10);
-                        _handle.seek(target.isNegative ? Duration.zero : target);
-                      },
+                      onPressed: !_currentLecture.hasPlayableSource
+                          ? null
+                          : () {
+                              final target =
+                                  _position - const Duration(seconds: 10);
+                              _handle.seek(
+                                  target.isNegative ? Duration.zero : target);
+                            },
                       icon: const Icon(Icons.replay_10_rounded),
                     ),
                     IconButton(
                       tooltip: _isPlaying ? 'Pause' : 'Play',
-                      onPressed: _handle.playOrPause,
+                      onPressed: _currentLecture.hasPlayableSource
+                          ? _handle.playOrPause
+                          : null,
                       icon: Icon(
                         _isPlaying
                             ? Icons.pause_circle_filled_rounded
@@ -338,8 +354,10 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                     ),
                     IconButton(
                       tooltip: 'Forward 10s',
-                      onPressed: () => _handle
-                          .seek(_position + const Duration(seconds: 10)),
+                      onPressed: !_currentLecture.hasPlayableSource
+                          ? null
+                          : () => _handle
+                              .seek(_position + const Duration(seconds: 10)),
                       icon: const Icon(Icons.forward_10_rounded),
                     ),
                     const SizedBox(width: 8),
@@ -368,7 +386,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                     const SizedBox(width: 6),
                     IconButton(
                       tooltip: 'Bookmark Timestamp',
-                      onPressed: _addBookmarkAtCurrentTime,
+                      onPressed: _currentLecture.hasPlayableSource
+                          ? _addBookmarkAtCurrentTime
+                          : null,
                       icon: const Icon(Icons.bookmark_add_rounded),
                     ),
                   ],
@@ -427,10 +447,12 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                   padding: const EdgeInsets.all(14),
                   children: [
                     FilledButton.icon(
-                      onPressed: _addBookmarkAtCurrentTime,
+                      onPressed: _currentLecture.hasPlayableSource
+                          ? _addBookmarkAtCurrentTime
+                          : null,
                       icon: const Icon(Icons.bookmark_add_rounded),
-                      label: Text(
-                          'Add Bookmark at ${_formatDuration(_position)}'),
+                      label:
+                          Text('Add Bookmark at ${_formatDuration(_position)}'),
                     ),
                     const SizedBox(height: 12),
                     if (bookmarks.isEmpty)
@@ -480,8 +502,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                         children: [
                           OutlinedButton.icon(
                             onPressed: () {
-                              final stamp =
-                                  '[${_formatDuration(_position)}] ';
+                              final stamp = '[${_formatDuration(_position)}] ';
                               final prefix = _notesController.text.isEmpty ||
                                       _notesController.text.endsWith('\n')
                                   ? ''

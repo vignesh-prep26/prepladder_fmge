@@ -156,8 +156,7 @@ class _QuizSessionScreenState extends State<QuizSessionScreen> {
               ),
               IconButton(
                 tooltip: 'Bookmark Question',
-                onPressed: () =>
-                    widget.appState.toggleMcqBookmark(_current.id),
+                onPressed: () => widget.appState.toggleMcqBookmark(_current.id),
                 icon: Icon(
                   bookmarked
                       ? Icons.bookmark_rounded
@@ -167,9 +166,8 @@ class _QuizSessionScreenState extends State<QuizSessionScreen> {
               ),
               TextButton(
                 onPressed: _finishModule,
-                child: Text(widget.examMode && !_submittedExam
-                    ? 'Submit'
-                    : 'Summary'),
+                child: Text(
+                    widget.examMode && !_submittedExam ? 'Submit' : 'Summary'),
               ),
             ],
           ),
@@ -248,14 +246,17 @@ class _QuizSessionScreenState extends State<QuizSessionScreen> {
                         padding: const EdgeInsets.only(bottom: 10),
                         child: InkWell(
                           borderRadius: BorderRadius.circular(12),
-                          onTap: () => _selectOption(optIdx),
+                          onTap: _showSolution
+                              ? null
+                              : () => _selectOption(optIdx),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 14, vertical: 12),
                             decoration: BoxDecoration(
                               color: bg,
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: borderColor, width: 1.3),
+                              border:
+                                  Border.all(color: borderColor, width: 1.3),
                             ),
                             child: Row(
                               children: [
@@ -444,9 +445,8 @@ class _QuizSessionScreenState extends State<QuizSessionScreen> {
                 child: Row(
                   children: [
                     OutlinedButton.icon(
-                      onPressed: _index > 0
-                          ? () => setState(() => _index--)
-                          : null,
+                      onPressed:
+                          _index > 0 ? () => setState(() => _index--) : null,
                       icon: const Icon(Icons.chevron_left_rounded),
                       label: const Text('Previous'),
                     ),

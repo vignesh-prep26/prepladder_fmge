@@ -4,6 +4,9 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import 'bookmarks_analytics_screen.dart';
 import 'image_bank_prepai_screen.dart';
+import 'live_classes_screen.dart';
+import 'more_features_screen.dart';
+import 'tests_screen.dart';
 import 'streaks_stats_screen.dart';
 
 /// Matches Screenshot #4 (User menu & quick actions) plus direct access to
@@ -21,81 +24,143 @@ class ProfileHubScreen extends StatelessWidget {
         label: 'Scholarship Test',
         color: AppColors.primary,
         onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => StreaksStatsScreen(appState: appState),
-          ),
-        ),
+              MaterialPageRoute<void>(
+                builder: (_) => TestsScreen(appState: appState),
+              ),
+            ),
       ),
       (
         icon: Icons.workspace_premium_rounded,
         label: 'View plans',
         color: AppColors.amber,
-        onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Active Goal: ${appState.selectedGoal} (${appState.selectedEdition.title}) • All offline modules unlocked.',
+        onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => PlansScreen(appState: appState),
+              ),
             ),
-          ),
-        ),
       ),
       (
         icon: Icons.psychology_rounded,
         label: 'PrepAI',
         color: AppColors.violet,
         onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => ImageBankPrepAiScreen(
-              appState: appState,
-              initialTabIndex: 2,
+              MaterialPageRoute<void>(
+                builder: (_) => ImageBankPrepAiScreen(
+                  appState: appState,
+                  initialTabIndex: 2,
+                ),
+              ),
             ),
-          ),
-        ),
       ),
       (
         icon: Icons.support_agent_rounded,
         label: 'Contact Us',
         color: AppColors.secondary,
-        onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Support & Study Guidance available 24x7.'),
-          ),
-        ),
+        onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => SupportScreen(appState: appState),
+              ),
+            ),
       ),
       (
         icon: Icons.live_tv_rounded,
         label: 'Webinar',
         color: AppColors.emerald,
         onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => ImageBankPrepAiScreen(
-              appState: appState,
-              initialTabIndex: 1,
+              MaterialPageRoute<void>(
+                builder: (_) => LiveClassesScreen(appState: appState),
+              ),
             ),
-          ),
-        ),
       ),
       (
         icon: Icons.report_problem_rounded,
         label: 'Report an Issue',
         color: AppColors.coral,
-        onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Diagnostics & feedback logged locally.'),
-          ),
-        ),
+        onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => SupportScreen(appState: appState),
+              ),
+            ),
       ),
       (
         icon: Icons.settings_rounded,
         label: 'Settings',
         color: AppColors.lightMuted,
         onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => Scaffold(
-              appBar: AppBar(title: const Text('Analytics, Bookmarks & Settings')),
-              body: BookmarksAnalyticsScreen(appState: appState),
+              MaterialPageRoute<void>(
+                builder: (_) => SettingsScreen(appState: appState),
+              ),
             ),
-          ),
-        ),
+      ),
+      (
+        icon: Icons.today_rounded,
+        label: 'Daily Quiz',
+        color: AppColors.primary,
+        onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => DailyQuizScreen(appState: appState),
+              ),
+            ),
+      ),
+      (
+        icon: Icons.download_for_offline_rounded,
+        label: 'Downloads',
+        color: AppColors.secondary,
+        onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => DownloadsScreen(appState: appState),
+              ),
+            ),
+      ),
+      (
+        icon: Icons.edit_note_rounded,
+        label: 'My Notes',
+        color: AppColors.emerald,
+        onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => NotesScreen(appState: appState),
+              ),
+            ),
+      ),
+      (
+        icon: Icons.leaderboard_rounded,
+        label: 'Leaderboard',
+        color: AppColors.amber,
+        onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => LeaderboardScreen(appState: appState),
+              ),
+            ),
+      ),
+      (
+        icon: Icons.notifications_rounded,
+        label: 'Notifications',
+        color: AppColors.coral,
+        onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => NotificationsScreen(appState: appState),
+              ),
+            ),
+      ),
+      (
+        icon: Icons.search_rounded,
+        label: 'Search',
+        color: AppColors.violet,
+        onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => GlobalSearchScreen(appState: appState),
+              ),
+            ),
+      ),
+      (
+        icon: Icons.card_giftcard_rounded,
+        label: 'Refer & Earn',
+        color: AppColors.primary,
+        onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ReferEarnScreen(appState: appState),
+              ),
+            ),
       ),
     ];
 
@@ -179,7 +244,8 @@ class ProfileHubScreen extends StatelessWidget {
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => Scaffold(
-                        appBar: AppBar(title: const Text('Analytics & Bookmarks')),
+                        appBar:
+                            AppBar(title: const Text('Analytics & Bookmarks')),
                         body: BookmarksAnalyticsScreen(appState: appState),
                       ),
                     ),
