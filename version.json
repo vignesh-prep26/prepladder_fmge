@@ -1,7 +1,7 @@
 {
-  "version": "1.0.5",
-  "buildNumber": 6,
-  "apkUrl": "https://github.com/vignesh-prep26/prepladder_fmge/releases/download/v1.0.5/app-release.apk",
-  "releaseNotes": "Home screen update: Continue Watching carousel, Questions of the Day, Compete, Curated For You and Today's Focus cards.",
+  "version": "1.0.6",
+  "buildNumber": 7,
+  "apkUrl": "https://github.com/vignesh-prep26/prepladder_fmge/releases/download/v1.0.6/app-release.apk",
+  "releaseNotes": "New screens for Daily Quiz, Notes, Downloads, Leaderboard, Plans, Refer & Earn, Support, Notifications, Search, Custom Module, Blueprint & LRR, PYQ and Settings. Home adds a QBank Tracker, Weak-Subject Analytics and SPARK flashcards. Test review with PYQ year filters, a live-class day picker and video bookmarks.",
   "forceUpdate": false
 }
